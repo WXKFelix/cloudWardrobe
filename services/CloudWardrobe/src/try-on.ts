@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -96,38 +97,40 @@ interface ImageEditResponse extends DashScopeResponse {
 }
 
 async function generateTryOn(images: Awaited<ReturnType<typeof readImages>>, signal: AbortSignal, trace: FailureTrace) {
-  const top = images.items.find((item) => item.category === 'top');
-  const outerwear = images.items.find((item) => item.category === 'outerwear');
-  // Keep layers together within the model's two garment references per edit.
-  const firstPass = top && outerwear ? [top, outerwear] : images.items.slice(0, 2);
-  const remaining = images.items.filter((item) => !firstPass.includes(item));
-  const base = await editImage(images.person, firstPass, signal, trace);
-  return remaining.length
-    ? editImage(base, remaining, signal, trace)
-    : base;
-}
+  const { person, items } = images;
+  const [tops, bottoms] = [
+    items.filter(({ category }) => category === 'top' || category === 'outerwear'),
+    items.filter(({ category }) => category === 'bottom' || category === 'shoes'),
+  ];
+  tops.sort((a, b) => Number(a.category === 'outerwear') - Number(b.category === 'outerwear'));
+  bottoms.sort((a, b) => Number(a.category === 'shoes') - Number(b.category === 'shoes'));
+  const groups = items.length > 2 ? [tops, bottoms] : items.map((item) => [item]);
 
-async function editImage(
-  person: string,
-  garments: Awaited<ReturnType<typeof readImages>>['items'],
-  signal: AbortSignal,
-  trace: FailureTrace,
-) {
-  const references = garments.map((item, index) => `第 ${index + 1} 张图是参考${garmentLabels[item.category]}`).join('，');
-  const layering = garments.some((item) => item.category === 'top')
-    && garments.some((item) => item.category === 'outerwear')
-    ? '让参考上衣作为内搭，参考外套穿在外层，尽量保留自然露出的内搭细节。'
+  enterStage(trace, 'prepare-references');
+  const references = await Promise.all(groups.map(async (group, index) => {
+    const labels = group.map(({ category }) => garmentLabels[category]);
+    return group.length === 1
+      ? { image: group[0].image, description: `第 ${index + 1} 张图是参考${labels[0]}` }
+      : {
+        image: await createGarmentSheet(group.map(({ image }) => image)),
+        description: `第 ${index + 1} 张图是两件独立衣物，左侧是参考${labels[0]}，右侧是参考${labels[1]}`,
+      };
+  }));
+
+  const layering = tops.length === 2
+    ? '必须让人物穿上参考外套，外套的衣身和袖子清楚可见。参考上衣作为内搭，在领口或自然敞开的门襟处露出。'
     : '';
-  enterStage(trace, `edit-${garments.map((item) => item.category).join('-')}`);
+  const prompt = `${references.map(({ description }) => description).join('；')}。以最后一张人物照片为底图，把对应部位换成所有参考衣物，每件都要穿在同一人身上。${layering}保留人物的脸、体型、姿势、背景、画面比例和未指定的衣物。还原参考衣物的颜色、轮廓和细节。输出一张完整自然的试穿照片，不要输出拼图或分屏。`;
+  enterStage(trace, `edit-${items.map(({ category }) => category).join('-')}`);
   const result = await callVision({
     model,
     input: {
       messages: [{
         role: 'user',
         content: [
-          ...garments.map((item) => ({ image: item.image })),
+          ...references.map(({ image }) => ({ image })),
           { image: person },
-          { text: `${references}。以最后一张人物照片为底图，把人物身上对应部位全部换成各参考图里的衣物。${layering}保留人物的脸、体型、姿势、背景、画面比例和其他衣物。尽量还原参考图的款式、颜色和细节。输出一张自然的试穿照片。` },
+          { text: prompt },
         ],
       }],
     },
@@ -138,6 +141,31 @@ async function editImage(
   )?.image;
   if (!image) throw new RequestError(502, '百炼未返回上身预览图片。');
   return image;
+}
+
+async function createGarmentSheet(images: string[]) {
+  const tileSize = 768;
+  const gap = 32;
+  const background = '#ffffff';
+  try {
+    const tiles = await Promise.all(images.map((image) =>
+      sharp(Buffer.from(image.slice(image.indexOf(',') + 1), 'base64'), { limitInputPixels: 40_000_000 })
+        .rotate()
+        .resize(tileSize, tileSize, { fit: 'contain', background })
+        .flatten({ background })
+        .png()
+        .toBuffer(),
+    ));
+    const sheet = await sharp({
+      create: { width: tileSize * 2 + gap, height: tileSize, channels: 3, background },
+    })
+      .composite(tiles.map((input, index) => ({ input, top: 0, left: index * (tileSize + gap) })))
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${sheet.toString('base64')}`;
+  } catch {
+    throw new RequestError(400, '无法读取搭配中的衣物照片，请更换照片后重试。');
+  }
 }
 
 async function callVision(body: object, signal: AbortSignal, trace: FailureTrace) {
