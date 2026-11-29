@@ -22,8 +22,9 @@
       }
     },
     "android": {
+      "icon": "./assets/logo-mark.png",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/logo-mark.png",
         "backgroundColor": "#EFF6F3"
       },
       "permissions": [
