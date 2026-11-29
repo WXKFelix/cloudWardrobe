@@ -201,6 +201,27 @@ npx expo start --web --port 19007
 - 账号：`demo`
 - 密码：`demo1234`
 
+### Android 拍照和相册选图都报 `E_MODULE_NOT_FOUND`
+
+**已验证设备**：华为 Mate 40 Pro，HarmonyOS 4.2.0。相机权限为「仅使用时允许」。修复后用户在真机确认拍照和相册选图恢复正常。
+
+**故障表现**：点拍照后相机不弹出，录入页显示 `camera-native / E_MODULE_NOT_FOUND`。相册能打开，点 **SELECT** 后没有照片预览，录入页显示 `library-native / E_MODULE_NOT_FOUND`。
+
+**原因与修复**：两条路径都需要 Expo 的原生缓存目录。拍照在启动相机之前创建临时文件，选图则在收到系统返回之后复制照片。此次将此前嵌套在 Expo 下的 `expo-file-system` 提升为项目直接依赖，使 Android 自动链接能解析该模块。修复提交为 [`f4b7871`](https://github.com/WXKFelix/cloudWardrobe/commit/f4b7871ab5a4020d157a512a05953ceebb28b037)。
+
+**复查步骤**
+
+1. 对照 EAS 构建详情确认已安装 APK 的提交，并在录入页分别复现拍照和选图，记录错误阶段及错误码。应用版本号 `1.0.0` 可能在多次内测构建间相同。
+2. 在项目根目录执行以下命令，确认 Android 自动链接输出的 `modules` 包含 `expo-file-system` 和 `expo-image-picker`。如果缺失，检查 `package.json` 和锁文件中是否存在与当前 Expo SDK 匹配的依赖。
+
+   ```powershell
+   npm ci
+   npx expo-modules-autolinking resolve --platform android --json
+   ```
+
+3. 原生依赖修复需要重新构建 APK。执行 `npx eas-cli@latest build --platform android --profile preview`，安装本次构建产物。
+4. 在真机分别验证「拍照 → 确认 → 显示照片预览」和「相册选图 → 确认 → 显示照片预览」。如果预览正常但自动识别失败，继续查试穿服务的 `/recognize-clothing` 请求。若模块已链接却仍有 `E_MODULE_NOT_FOUND`，用 `adb logcat` 查实际缺失的模块，再决定修复哪项依赖。
+
 ## 脚本说明
 
 | 命令 | 说明 |
