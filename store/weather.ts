@@ -25,9 +25,10 @@ export const weatherCities = [
 ] as const;
 
 export type WeatherCity = typeof weatherCities[number];
+export type WeatherCoordinates = { lat: number; lon: number };
 export type Forecast = { low: number; high: number; rainChance: number | null; day: string; currentTemp: number | null; currentTime: string | null };
 
-export async function fetchForecast(city: WeatherCity, signal: AbortSignal): Promise<Forecast> {
+export async function fetchForecast(city: WeatherCoordinates, signal: AbortSignal): Promise<Forecast> {
   const query = new URLSearchParams({
     latitude: String(city.lat),
     longitude: String(city.lon),

@@ -32,7 +32,7 @@ interface AppState {
   outfitDays: string[];
   todayOutfitIndex: number;
   weatherCity: WeatherCity['name'] | null;
-  setWeatherCity: (city: WeatherCity['name']) => void;
+  setWeatherCity: (city: WeatherCity['name'] | null) => void;
   profiles: Record<string, ProfileData>;
   setUserType: (type: UserType) => void;
   updateClothing: (id: string, patch: Partial<Pick<ClothingItem, 'name' | 'status'>>) => void;

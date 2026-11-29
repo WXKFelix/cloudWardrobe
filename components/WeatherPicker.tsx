@@ -1,11 +1,81 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { createThemedStyles } from '@/constants/useTheme';
 import { radius, spacing, typography } from '@/constants/theme';
-import { fetchForecast, weatherCities, type Forecast, type WeatherCity } from '@/store/weather';
+import { fetchForecast, weatherCities, type Forecast, type WeatherCity, type WeatherCoordinates } from '@/store/weather';
+import { getWeatherLocation, getWeatherLocationName } from '@/store/weatherLocation';
 
 export function useHomeForecast(cityName: WeatherCity['name'] | null) {
+  const [location, setLocation] = useState<WeatherCoordinates>();
+  const [locationName, setLocationName] = useState<string>();
+  const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const [locationRequest, setLocationRequest] = useState(0);
+  const lastPrompt = useRef(0);
+
+  useFocusEffect(useCallback(() => {
+    if (cityName) {
+      setLocation(undefined);
+      setLocationName(undefined);
+      setLocationStatus('idle');
+      return;
+    }
+
+    let active = true;
+    let locating = false;
+    const locate = async (requestPermission: boolean) => {
+      if (locating) return;
+      locating = true;
+      setLocationStatus('loading');
+      try {
+        const coords = await getWeatherLocation(requestPermission);
+        if (!active) return;
+        if (!coords) {
+          setLocation(undefined);
+          setLocationStatus(requestPermission ? 'failed' : 'idle');
+          return;
+        }
+        // District-level weather needs no more than roughly 100 m of precision.
+        const lat = Number(coords.lat.toFixed(3));
+        const lon = Number(coords.lon.toFixed(3));
+        setLocation((previous) => previous?.lat === lat && previous.lon === lon ? previous : { lat, lon });
+        setLocationStatus('idle');
+      } catch {
+        if (active) {
+          setLocation(undefined);
+          setLocationStatus('failed');
+        }
+      } finally {
+        locating = false;
+      }
+    };
+
+    const requestPermission = lastPrompt.current !== locationRequest;
+    lastPrompt.current = locationRequest;
+    void locate(requestPermission);
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void locate(false);
+    });
+    return () => { active = false; listener.remove(); };
+  }, [cityName, locationRequest]));
+
+  useEffect(() => {
+    setLocationName(undefined);
+    if (cityName || !location) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    getWeatherLocationName(location, controller.signal)
+      .then((name) => {
+        if (!controller.signal.aborted) setLocationName(name ?? undefined);
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timeout));
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, [cityName, location]);
+
+  const place = cityName ? weatherCities.find(({ name }) => name === cityName) : location;
+  const placeKey = place ? `${place.lat},${place.lon}` : undefined;
   const [day, setDay] = useState(shanghaiDay);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ city: string; day: string; forecast?: Forecast }>();
@@ -16,19 +86,18 @@ export function useHomeForecast(cityName: WeatherCity['name'] | null) {
   }, []);
 
   useEffect(() => {
-    const city = weatherCities.find(({ name }) => name === cityName);
-    if (!city) return;
+    if (!place || !placeKey) return;
 
     const refresh = setTimeout(() => setAttempt((n) => n + 1), 15 * 60_000);
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 8000);
-    fetchForecast(city, controller.signal)
+    fetchForecast(place, controller.signal)
       .then((forecast) => {
-        if (active) setResult({ city: city.name, day, forecast: forecast.day === day ? forecast : undefined });
+        if (active) setResult({ city: placeKey, day, forecast: forecast.day === day ? forecast : undefined });
       })
       .catch(() => {
-        if (active) setResult({ city: city.name, day });
+        if (active) setResult({ city: placeKey, day });
       })
       .finally(() => clearTimeout(timeout));
     return () => {
@@ -37,10 +106,17 @@ export function useHomeForecast(cityName: WeatherCity['name'] | null) {
       clearTimeout(refresh);
       controller.abort();
     };
-  }, [cityName, day, attempt]);
+  }, [place, placeKey, day, attempt]);
 
-  const current = result?.city === cityName && result.day === day ? result : undefined;
-  return { forecast: current?.forecast, failed: !!current && !current.forecast, retry: () => { setResult(undefined); setAttempt((n) => n + 1); } };
+  const current = result && result.city === placeKey && result.day === day ? result : undefined;
+  return {
+    forecast: current?.forecast,
+    failed: !!current && !current.forecast,
+    retry: () => { setResult(undefined); setAttempt((n) => n + 1); },
+    locationLabel: location ? locationName ?? '当前位置' : undefined,
+    locationStatus,
+    requestLocation: () => setLocationRequest((n) => n + 1),
+  };
 }
 
 function shanghaiDay() {
@@ -48,15 +124,21 @@ function shanghaiDay() {
 }
 
 export function WeatherPicker({
-  cityName, onSelect, forecast, failed, retry,
+  cityName, onSelect, forecast, failed, retry, locationLabel, locationStatus, requestLocation,
 }: {
   cityName: WeatherCity['name'] | null;
-  onSelect: (city: WeatherCity['name']) => void;
+  onSelect: (city: WeatherCity['name'] | null) => void;
 } & ReturnType<typeof useHomeForecast>) {
   const { colors, styles } = useStyles();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const cities = weatherCities.filter(({ name }) => name.includes(query.trim()));
+  const displayName = cityName ?? locationLabel;
+  const useLocation = () => {
+    setOpen(false);
+    onSelect(null);
+    requestLocation();
+  };
   const summary = forecast
     ? `今日 ${Math.round(forecast.low)}～${Math.round(forecast.high)}°C${forecast.rainChance === null ? '' : ` · 全天最高降水概率 ${forecast.rainChance}%`}`
     : failed ? '天气暂不可用' : '正在获取天气…';
@@ -72,10 +154,15 @@ export function WeatherPicker({
         </View>
         <View style={styles.details}>
           <Text style={styles.title}>
-            {cityName ?? '选择城市，查看天气穿搭'}
+            {displayName ?? '设置天气位置'}
             {forecast?.currentTemp != null ? `  ·  当前 ${Math.round(forecast.currentTemp)}°C` : ''}
           </Text>
-          {cityName && <Text style={styles.label}>{summary}</Text>}
+          {displayName && <Text style={styles.label}>{summary}</Text>}
+          {!displayName && (
+            <Text style={styles.label}>
+              {locationStatus === 'loading' ? '正在定位…' : locationStatus === 'failed' ? '定位不可用，可手动选择城市' : '使用当前位置或手动选城市'}
+            </Text>
+          )}
           {forecast && (
             <Text style={styles.source}>
               Open-Meteo{forecast.currentTemp != null ? ` · ${forecast.currentTime} 气温估计` : ''}
@@ -91,6 +178,9 @@ export function WeatherPicker({
       )}
       {open && (
         <View style={styles.panel}>
+          <Pressable accessibilityRole="button" onPress={useLocation} style={styles.action}>
+            <Text style={styles.actionText}>使用当前位置</Text>
+          </Pressable>
           <TextInput accessibilityLabel="搜索城市" placeholder="搜索已支持的城市" placeholderTextColor={colors.textSecondary}
             value={query} onChangeText={setQuery} style={styles.input} />
           <View style={styles.cities}>
