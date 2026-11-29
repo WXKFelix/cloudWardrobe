@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { ZoomableImage } from '@/components/ZoomableImage';
+import { StyleSheet, Text, View } from 'react-native';
 import { ClothingItem } from '@/constants/mockData';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { Card } from './ui/Card';
@@ -37,7 +38,7 @@ export function OutfitCard({
           {items.map((item) => (
             <View key={item.id} style={styles.emojiBox}>
               {item.imageUri ? (
-                <Image source={{ uri: item.imageUri }} style={styles.photo} resizeMode="contain" />
+                <ZoomableImage uri={item.imageUri} label={item.name} style={styles.photo} resizeMode="contain" />
               ) : (
                 <Text style={styles.emoji}>{item.emoji}</Text>
               )}

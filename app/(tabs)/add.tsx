@@ -1,6 +1,7 @@
+import { ZoomableImage } from '@/components/ZoomableImage';
 import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Button } from '@/components/ui/Button';
@@ -218,7 +219,7 @@ export default function AddScreen() {
       {mode === 'photo' ? (
         <Card style={styles.photoCard}>
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="衣物照片预览" onError={() => setPhotoError('已收到照片，预览加载失败。（preview / IMAGE_LOAD_FAILED）')} />
+            <ZoomableImage uri={imageUri} style={styles.photo} resizeMode="contain" label="衣物照片" onError={() => setPhotoError('已收到照片，预览加载失败。（preview / IMAGE_LOAD_FAILED）')} />
           ) : (
             <Pressable
               accessibilityRole="button"
@@ -253,7 +254,7 @@ export default function AddScreen() {
               : recognition === 'ready' ? '已识别，可直接保存或调整。'
               : recognition === 'partial' ? '部分信息未识别，可手动补充。'
               : recognition === 'failed' ? `${recognitionError} 可手动填写或重试。`
-              : '照片会发送给阿里云百炼识别衣物信息。'}
+              : '选图后自动识别衣物信息。'}
           </Text>
           {photo && (recognition === 'failed' || recognition === 'partial' || recognition === 'idle') ? (
             <Button title="识别衣物" variant="ghost" disabled={isPicking} onPress={() => void recognize(photo)} />

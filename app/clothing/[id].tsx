@@ -1,5 +1,6 @@
+import { ZoomableImage } from '@/components/ZoomableImage';
 import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ClothingTryOn } from '@/components/ClothingTryOn';
 import { ScreenContainer } from '@/components/ScreenContainer';
@@ -57,11 +58,11 @@ export default function ClothingDetailScreen() {
 
       <View style={[styles.hero, item.imageUri && styles.photoHero, { backgroundColor: item.colorHex + '33' }]}>
         {item.imageUri ? (
-          <Image
-            source={{ uri: item.imageUri }}
+          <ZoomableImage
+            uri={item.imageUri}
             style={styles.photo}
             resizeMode="contain"
-            accessibilityLabel={item.name}
+            label={item.name}
           />
         ) : (
           <Text style={styles.emoji}>{item.emoji}</Text>

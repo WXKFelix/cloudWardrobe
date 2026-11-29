@@ -1,6 +1,7 @@
+import { ZoomableImage } from '@/components/ZoomableImage';
 import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors, spacing, typography } from '@/constants/theme';
@@ -92,8 +93,7 @@ export function ClothingTryOn({ garments, outfit = false }: { garments: TryOnGar
       />
       {personImage ? (
         <>
-          <Image source={{ uri: personImage }} style={styles.image} resizeMode="contain" accessibilityLabel="本人照片" />
-          <Text style={styles.hint}>点击生成后，本人照片和衣物照片将发送给阿里云百炼进行图像编辑。</Text>
+          <ZoomableImage uri={personImage} style={styles.image} resizeMode="contain" label="本人照片" />
           <Button
             title={busy ? '处理中…' : outfit ? '生成搭配预览' : '生成上身预览'}
             onPress={() => void generate()}
@@ -104,7 +104,7 @@ export function ClothingTryOn({ garments, outfit = false }: { garments: TryOnGar
       {error ? <Text style={styles.hint} accessibilityLiveRegion="polite">{error}</Text> : null}
       {resultImage ? (
         <>
-          <Image source={{ uri: resultImage }} style={styles.result} resizeMode="contain" accessibilityLabel="生成的上身预览" />
+          <ZoomableImage uri={resultImage} style={styles.result} resizeMode="contain" label="试穿结果" />
           <Text style={styles.hint}>AI 生成的搭配效果，仅供视觉参考。</Text>
         </>
       ) : null}
