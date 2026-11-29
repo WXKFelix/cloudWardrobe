@@ -42,9 +42,10 @@ async function readBody(request: IncomingMessage, limit = maxBodyBytes) {
 
 async function readImages(request: IncomingMessage) {
   const { personImage, garmentImage, garments } = (await readBody(request)) ?? {};
+  const maxGarments = Object.keys(garmentLabels).length;
   const references: unknown = garments ?? [{ category: 'top', image: garmentImage }];
-  if (!Array.isArray(references) || references.length < 1 || references.length > 3) {
-    throw new RequestError(400, '请选择 1 至 3 件衣物。');
+  if (!Array.isArray(references) || references.length < 1 || references.length > maxGarments) {
+    throw new RequestError(400, `请选择 1 至 ${maxGarments} 件衣物。`);
   }
   const categories = new Set<string>();
   const items = references.map((item) => {
@@ -95,9 +96,14 @@ interface ImageEditResponse extends DashScopeResponse {
 }
 
 async function generateTryOn(images: Awaited<ReturnType<typeof readImages>>, signal: AbortSignal, trace: FailureTrace) {
-  const base = await editImage(images.person, images.items.slice(0, 2), signal, trace);
-  return images.items.length > 2
-    ? editImage(base, images.items.slice(2), signal, trace)
+  const top = images.items.find((item) => item.category === 'top');
+  const outerwear = images.items.find((item) => item.category === 'outerwear');
+  // Keep layers together within the model's two garment references per edit.
+  const firstPass = top && outerwear ? [top, outerwear] : images.items.slice(0, 2);
+  const remaining = images.items.filter((item) => !firstPass.includes(item));
+  const base = await editImage(images.person, firstPass, signal, trace);
+  return remaining.length
+    ? editImage(base, remaining, signal, trace)
     : base;
 }
 
@@ -108,6 +114,10 @@ async function editImage(
   trace: FailureTrace,
 ) {
   const references = garments.map((item, index) => `第 ${index + 1} 张图是参考${garmentLabels[item.category]}`).join('，');
+  const layering = garments.some((item) => item.category === 'top')
+    && garments.some((item) => item.category === 'outerwear')
+    ? '让参考上衣作为内搭，参考外套穿在外层，尽量保留自然露出的内搭细节。'
+    : '';
   enterStage(trace, `edit-${garments.map((item) => item.category).join('-')}`);
   const result = await callVision({
     model,
@@ -117,7 +127,7 @@ async function editImage(
         content: [
           ...garments.map((item) => ({ image: item.image })),
           { image: person },
-          { text: `${references}。以最后一张人物照片为底图，把人物身上对应部位全部换成各参考图里的衣物。保留人物的脸、体型、姿势、背景、画面比例和其他衣物。尽量还原参考图的款式、颜色和细节。输出一张自然的试穿照片。` },
+          { text: `${references}。以最后一张人物照片为底图，把人物身上对应部位全部换成各参考图里的衣物。${layering}保留人物的脸、体型、姿势、背景、画面比例和其他衣物。尽量还原参考图的款式、颜色和细节。输出一张自然的试穿照片。` },
         ],
       }],
     },

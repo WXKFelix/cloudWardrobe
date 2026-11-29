@@ -59,15 +59,11 @@ export default function HomeScreen() {
     weather.layer && !hasOuterwear ? '衣橱暂无可搭外套，可另外准备一件' : '',
     weather.rain ? '降水概率较高，出门可带伞' : '',
   ].filter(Boolean).join('。');
-  // The try-on API accepts up to three garments. Keep the recommended layers.
-  const previewItems = [
-    ...outfit.items.filter(({ category }) => category !== 'shoes'),
-    ...outfit.items.filter(({ category }) => category === 'shoes'),
-  ];
-  const previewGarments = previewItems.flatMap<TryOnGarment>((item) => {
+  const previewGarments = outfit.items.flatMap<TryOnGarment>((item) => {
     const image = item.tryOnImageUri ?? item.imageUri;
     return image && item.category !== 'accessory' ? [{ category: item.category, image }] : [];
-  }).slice(0, 3);
+  });
+  const canPreview = previewGarments.length > 0 && previewGarments.length === outfit.items.length;
   const previewKey = outfit.items.map(({ id }) => id).join(':');
 
   const hour = today.getHours();
@@ -106,11 +102,11 @@ export default function HomeScreen() {
         }}
         onAdd={() => router.push('/(tabs)/add')}
         previewCount={previewGarments.length}
-        onPreview={previewGarments.length ? () => {
+        onPreview={canPreview ? () => {
           setOpenPreviewKey(openPreviewKey === previewKey ? undefined : previewKey);
         } : undefined}
       />
-      {previewGarments.length > 0 && openPreviewKey === previewKey ? (
+      {canPreview && openPreviewKey === previewKey ? (
         <ClothingTryOn key={previewKey} garments={previewGarments} outfit />
       ) : null}
 
