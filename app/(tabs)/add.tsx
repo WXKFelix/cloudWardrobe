@@ -31,6 +31,14 @@ const colorOptions = [
 const unknownColor = { name: '未填写', hex: '#A5ADA9' };
 const apiUrl = process.env.EXPO_PUBLIC_TRY_ON_API_URL || 'http://localhost:8787';
 
+function photoDiagnostic(stage: string, error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const identifier = typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,80}$/.test(code)
+    ? code
+    : 'UNKNOWN';
+  return `${stage} / ${identifier}`;
+}
+
 export default function AddScreen() {
   const router = useRouter();
   const addClothing = useAppStore((s) => s.addClothing);
@@ -47,6 +55,7 @@ export default function AddScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
 
   const [recognition, setRecognition] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'failed'>('idle');
+  const [recognitionError, setRecognitionError] = useState('');
   const recognitionRequest = useRef<AbortController | null>(null);
   const editedFields = useRef(new Set<'name' | 'category' | 'color'>());
 
@@ -56,6 +65,7 @@ export default function AddScreen() {
     recognitionRequest.current?.abort();
     const controller = new AbortController();
     recognitionRequest.current = controller;
+    setRecognitionError('');
     setRecognition('loading');
     try {
       const image = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
@@ -65,9 +75,18 @@ export default function AddScreen() {
         body: JSON.stringify({ image }),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error('Recognition failed');
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
       if (controller.signal.aborted) return;
+      if (!response.ok || !result || typeof result !== 'object') {
+        const message = response.status === 404
+          ? '识别接口不存在，请更新并重启电脑上的后端。'
+          : typeof result?.error === 'string'
+            ? result.error
+            : `识别服务响应异常（HTTP ${response.status}）。`;
+        setRecognitionError(message);
+        setRecognition('failed');
+        return;
+      }
       const recognizedCategory = categories.find((option) => option === result.category);
       const recognizedColor = colorOptions.find((option) => option.name === result.color);
       if (typeof result.name === 'string' && !editedFields.current.has('name')) setName(result.name);
@@ -75,30 +94,40 @@ export default function AddScreen() {
       if (recognizedColor && !editedFields.current.has('color')) setColor(recognizedColor);
       setRecognition(recognizedCategory && recognizedColor ? 'ready' : 'partial');
     } catch {
-      if (!controller.signal.aborted) setRecognition('failed');
+      if (!controller.signal.aborted) {
+        setRecognitionError('无法连接识别服务，请确认电脑上的后端已启动，且当前设备可以访问。');
+        setRecognition('failed');
+      }
     }
   };
 
   const pickPhoto = async (source: 'camera' | 'library') => {
     setPhotoError('');
     setIsPicking(true);
+    let stage = source === 'camera' ? 'camera' : 'library';
 
     try {
       // Web capture must open directly from the user's click.
       if (source === 'camera' && Platform.OS !== 'web') {
+        stage = 'camera-permission';
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          setPhotoError('请在系统设置中允许使用相机，或从相册选择照片。');
+          setPhotoError('请在系统设置中允许使用相机，或从相册选择照片。（camera-permission / DENIED）');
           return;
         }
       }
 
       const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, base64: Platform.OS !== 'web' };
+      stage = source === 'camera' ? 'camera-native' : 'library-native';
       const result = source === 'camera'
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
       if (!result.canceled) {
         const asset = result.assets[0];
+        if (!asset?.uri) {
+          setPhotoError('系统选择器未返回照片。（picker-result / MISSING_URI）');
+          return;
+        }
         editedFields.current.clear();
         setName('');
         setCategory(undefined);
@@ -106,10 +135,11 @@ export default function AddScreen() {
         setPhoto(asset);
         void recognize(asset);
       }
-    } catch {
-      setPhotoError(source === 'camera'
-        ? '无法打开相机。请检查相机权限，或从相册选择照片。'
-        : '无法打开相册，请重试。');
+    } catch (error) {
+      const diagnostic = photoDiagnostic(stage, error);
+      console.warn('[clothing-photo]', diagnostic);
+      const message = source === 'camera' ? '拍照失败，可从相册选择。' : '系统选图或读取照片失败，请重试。';
+      setPhotoError(`${message}（${diagnostic}）`);
     } finally {
       setIsPicking(false);
     }
@@ -186,7 +216,7 @@ export default function AddScreen() {
       {mode === 'photo' ? (
         <Card style={styles.photoCard}>
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="衣物照片预览" />
+            <Image source={{ uri: imageUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="衣物照片预览" onError={() => setPhotoError('已收到照片，预览加载失败。（preview / IMAGE_LOAD_FAILED）')} />
           ) : (
             <Pressable
               accessibilityRole="button"
@@ -220,7 +250,7 @@ export default function AddScreen() {
             {recognition === 'loading' ? '正在识别衣物，可以先手动填写。'
               : recognition === 'ready' ? '已识别，可直接保存或调整。'
               : recognition === 'partial' ? '部分信息未识别，可手动补充。'
-              : recognition === 'failed' ? '识别失败，可手动填写或重试。'
+              : recognition === 'failed' ? `${recognitionError} 可手动填写或重试。`
               : '照片会发送给阿里云百炼识别衣物信息。'}
           </Text>
           {photo && (recognition === 'failed' || recognition === 'partial' || recognition === 'idle') ? (
