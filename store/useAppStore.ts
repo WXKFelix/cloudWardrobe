@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { deviceStorage } from './deviceStorage';
 import {
   ClothingItem,
   categoryLabels,
@@ -28,6 +30,10 @@ interface AppState {
   clothing: ClothingItem[];
   outfitDays: string[];
   todayOutfitIndex: number;
+  profiles: Record<string, ProfileData>;
+  setUserType: (type: UserType) => void;
+  updateClothing: (id: string, patch: Partial<Pick<ClothingItem, 'name' | 'status'>>) => void;
+  removeClothing: (id: string) => void;
   login: (username: string) => void;
   register: (username: string, userType: UserType) => void;
   logout: () => void;
@@ -35,76 +41,118 @@ interface AppState {
   refreshOutfit: () => void;
   confirmOutfit: () => void;
   addClothing: (item: Omit<ClothingItem, 'id' | 'wearCount' | 'lastWornAt' | 'status'>) => void;
-  expandCloudQuota: (quota: number, level: 'free' | 'standard' | 'premium') => void;
-  redeemPoints: (cost: number) => boolean;
+  redeemQuota: () => boolean;
+  pointHistory: { change: number; reason: string; date: string }[];
   updateSettings: (patch: Partial<AppSettings>) => void;
   cancelOrder: (orderId: string) => void;
   setAvatar: (uri: string | null) => void;
 }
 
-export const useAppStore = create<AppState>((set, get) => ({
+type ProfileData = Pick<AppState, 'hasCompletedOnboarding' | 'avatarUri' | 'userType' | 'cloudQuota'
+  | 'membershipLevel' | 'points' | 'pointHistory' | 'orders' | 'settings' | 'clothing' | 'outfitDays'>;
+
+function emptyProfile(): ProfileData {
+  return {
+    hasCompletedOnboarding: false,
+    avatarUri: null,
+    userType: null,
+    cloudQuota: 50,
+    membershipLevel: 'free',
+    points: 0,
+    pointHistory: [],
+    orders: [],
+    settings: {
+      notifyOutfit: true,
+      notifyPromo: true,
+      notifyOrder: true,
+      darkMode: false,
+      privacyShare: false,
+    },
+    clothing: [],
+    outfitDays: [],
+  };
+}
+
+function profileData(state: AppState): ProfileData {
+  const { hasCompletedOnboarding, avatarUri, userType, cloudQuota, membershipLevel,
+    points, pointHistory, orders, settings, clothing, outfitDays } = state;
+  return { hasCompletedOnboarding, avatarUri, userType, cloudQuota, membershipLevel,
+    points, pointHistory, orders, settings, clothing, outfitDays };
+}
+
+function saveCurrentProfile(state: AppState) {
+  return state.isAuthenticated
+    ? { ...state.profiles, [state.username]: profileData(state) }
+    : state.profiles;
+}
+
+export const useAppStore = create<AppState>()(persist((set, get) => ({
+  ...emptyProfile(),
   isAuthenticated: false,
-  hasCompletedOnboarding: false,
   username: '',
-  avatarUri: null,
-  userType: null,
-  cloudQuota: 50,
-  membershipLevel: 'free',
-  points: 0,
-  orders: [],
-  settings: {
-    notifyOutfit: true,
-    notifyPromo: true,
-    notifyOrder: true,
-    darkMode: false,
-    privacyShare: false,
-  },
-  clothing: [],
-  outfitDays: [],
+  profiles: {},
   todayOutfitIndex: 0,
 
   login: (username) =>
-    set({
-      isAuthenticated: true,
-      hasCompletedOnboarding: true,
-      username,
-      userType: 'worker',
+    set((state) => {
+      const profiles = saveCurrentProfile(state);
+      const existing = Object.hasOwn(profiles, username) ? profiles[username] : undefined;
+      const { [username]: _loaded, ...otherProfiles } = profiles;
+      return {
+        ...(existing ?? { ...emptyProfile(), hasCompletedOnboarding: true, userType: 'worker' }),
+        profiles: otherProfiles,
+        isAuthenticated: true,
+        username,
+        todayOutfitIndex: 0,
+      };
     }),
 
   register: (username, userType) =>
-    set({
-      isAuthenticated: true,
-      hasCompletedOnboarding: false,
-      username,
-      userType,
-      clothing: [],
-      outfitDays: [],
-      todayOutfitIndex: 0,
+    set((state) => {
+      const profiles = saveCurrentProfile(state);
+      const existing = Object.hasOwn(profiles, username) ? profiles[username] : undefined;
+      const { [username]: _loaded, ...otherProfiles } = profiles;
+      return {
+        ...(existing ?? { ...emptyProfile(), userType }),
+        profiles: otherProfiles,
+        isAuthenticated: true,
+        username,
+        todayOutfitIndex: 0,
+      };
     }),
 
   logout: () =>
-    set({
+    set((state) => ({
+      ...emptyProfile(),
+      profiles: saveCurrentProfile(state),
       isAuthenticated: false,
-      hasCompletedOnboarding: false,
       username: '',
-      avatarUri: null,
-      userType: null,
-      clothing: [],
-      outfitDays: [],
-      cloudQuota: 50,
       todayOutfitIndex: 0,
-      membershipLevel: 'free',
-      points: 0,
-      orders: [],
-    }),
+    })),
 
-  expandCloudQuota: (quota, level) =>
-    set({ cloudQuota: quota, membershipLevel: level }),
+  setUserType: (userType) => set({ userType }),
 
-  redeemPoints: (cost) => {
-    const { points } = get();
-    if (points < cost) return false;
-    set({ points: points - cost });
+  updateClothing: (id, patch) =>
+    set((state) => ({
+      clothing: state.clothing.map((item) => item.id === id ? { ...item, ...patch } : item),
+      todayOutfitIndex: 0,
+    })),
+
+  removeClothing: (id) =>
+    set((state) => ({
+      clothing: state.clothing.filter((item) => item.id !== id),
+      todayOutfitIndex: 0,
+    })),
+
+
+  redeemQuota: () => {
+    const { points, cloudQuota, pointHistory } = get();
+    if (points < 200) return false;
+    set({
+      points: points - 200,
+      cloudQuota: cloudQuota + 10,
+      pointHistory: [{ change: -200, reason: '兑换 10 件衣橱容量', date: localDateKey(new Date()) }, ...pointHistory],
+    });
     return true;
   },
 
@@ -141,6 +189,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const wornIds = new Set(items.map((item) => item.id));
     set((state) => ({
       outfitDays: [...state.outfitDays, today],
+      points: state.points + 10,
+      pointHistory: [{ change: 10, reason: '每日穿搭打卡', date: today }, ...state.pointHistory],
       clothing: state.clothing.map((item) =>
         wornIds.has(item.id)
           ? { ...item, wearCount: item.wearCount + 1, lastWornAt: today }
@@ -151,9 +201,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addClothing: (item) =>
     set((state) => {
+      if (state.clothing.length >= state.cloudQuota) return state;
       const newItem: ClothingItem = {
         ...item,
-        id: String(Date.now()),
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         wearCount: 0,
         lastWornAt: null,
         status: 'normal',
@@ -163,6 +214,16 @@ export const useAppStore = create<AppState>((set, get) => ({
         todayOutfitIndex: 0,
       };
     }),
+}), {
+  name: 'cloud-wardrobe-device-v1',
+  skipHydration: true,
+  storage: createJSONStorage(() => deviceStorage),
+  partialize: (state) => ({
+    ...profileData(state),
+    isAuthenticated: state.isAuthenticated,
+    username: state.username,
+    profiles: state.profiles,
+  }),
 }));
 
 export function getOutfitRecommendation(clothing: ClothingItem[], index: number) {

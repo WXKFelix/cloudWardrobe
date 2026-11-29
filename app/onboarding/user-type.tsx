@@ -15,14 +15,11 @@ const options: { type: UserType; emoji: string; title: string; desc: string }[] 
 
 export default function UserTypeScreen() {
   const router = useRouter();
-  const register = useAppStore((s) => s.register);
-  const username = useAppStore((s) => s.username);
+  const setUserType = useAppStore((s) => s.setUserType);
   const [selected, setSelected] = useState<UserType>('worker');
 
   const handleNext = () => {
-    if (username) {
-      register(username, selected);
-    }
+    setUserType(selected);
     router.push('/onboarding/guide');
   };
 

@@ -1,33 +1,20 @@
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { ModalSheet } from '@/components/ui/ModalSheet';
 import { cloudPlans } from '@/constants/mockData';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { getWardrobeOverview, useAppStore } from '@/store/useAppStore';
 
 export default function CloudStorageScreen() {
   const router = useRouter();
-  const { cloudQuota, membershipLevel, expandCloudQuota, clothing } = useAppStore();
+  const { cloudQuota, membershipLevel, clothing } = useAppStore();
   const cloudUsed = clothing.length;
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
-  const [showSuccess, setShowSuccess] = useState(false);
-
   const quotaPercent = Math.min(100, Math.round((cloudUsed / cloudQuota) * 100));
   const stats = getWardrobeOverview(clothing);
-  const currentPlan = cloudPlans.find((p) => p.quota === cloudQuota) ?? cloudPlans[0];
-
-  const handleUpgrade = (planId: string) => {
-    const plan = cloudPlans.find((p) => p.id === planId);
-    if (!plan || plan.quota <= cloudQuota) return;
-    setSelectedPlan(planId);
-    expandCloudQuota(plan.quota, plan.id as 'free' | 'standard' | 'premium');
-    setShowSuccess(true);
-  };
+  const currentPlan = cloudPlans.find((p) => p.id === membershipLevel) ?? cloudPlans[0];
 
   return (
     <ScreenContainer>
@@ -56,36 +43,12 @@ export default function CloudStorageScreen() {
         ))}
       </View>
 
-      <Text style={styles.sectionTitle}>扩容方案</Text>
-      {cloudPlans.map((plan) => {
-        const isCurrent = plan.quota === cloudQuota;
-        const isUpgrade = plan.quota > cloudQuota;
-        return (
-          <Card key={plan.id} style={[styles.planCard, isCurrent && styles.planCurrent]}>
-            <View style={styles.planHeader}>
-              <Text style={styles.planName}>{plan.name}</Text>
-              {isCurrent ? <Text style={styles.currentBadge}>当前</Text> : null}
-            </View>
-            <Text style={styles.planQuota}>{plan.quota} 件衣物</Text>
-            <Text style={styles.planDesc}>{plan.desc}</Text>
-            {isUpgrade ? (
-              <Button
-                title={plan.price === 0 ? '免费' : `升级 ¥${plan.price}/月`}
-                onPress={() => handleUpgrade(plan.id)}
-                style={{ marginTop: spacing.sm }}
-              />
-            ) : null}
-          </Card>
-        );
-      })}
-
-      <ModalSheet
-        visible={showSuccess}
-        title="✅ 扩容成功"
-        message={`已升级至 ${cloudPlans.find((p) => p.id === selectedPlan)?.name}，云空间提升至 ${cloudQuota} 件。`}
-        primaryAction={{ label: '完成', onPress: () => setShowSuccess(false) }}
-        onClose={() => setShowSuccess(false)}
-      />
+      <Text style={styles.sectionTitle}>衣橱容量</Text>
+      <Card style={styles.planCard}>
+        <Text style={styles.planName}>积分扩容</Text>
+        <Text style={styles.planDesc}>200 积分可增加 10 件衣物额度。</Text>
+        <Button title="去会员中心兑换" onPress={() => router.push('/profile/membership')} />
+      </Card>
     </ScreenContainer>
   );
 }
@@ -116,18 +79,7 @@ const styles = StyleSheet.create({
   },
   catCount: { ...typography.subtitle, color: colors.primary },
   catLabel: { ...typography.caption, color: colors.textSecondary },
-  planCard: { marginBottom: spacing.sm },
-  planCurrent: { borderColor: colors.primary, borderWidth: 2 },
-  planHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  planCard: { marginBottom: spacing.sm, gap: spacing.sm },
   planName: { ...typography.subtitle, color: colors.text },
-  currentBadge: {
-    ...typography.caption,
-    color: colors.primary,
-    backgroundColor: colors.ecoMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-  },
-  planQuota: { ...typography.body, color: colors.text, marginTop: 4 },
   planDesc: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
 });

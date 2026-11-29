@@ -54,13 +54,15 @@ export const AvatarPicker = forwardRef<AvatarPickerRef, AvatarPickerProps>(funct
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
+      base64: Platform.OS !== 'web',
     });
 
     close();
 
     if (!result.canceled && result.assets[0]) {
       setUploading(true);
-      onChange(result.assets[0].uri);
+      const { uri, base64 } = result.assets[0];
+      onChange(base64 ? `data:image/jpeg;base64,${base64}` : uri);
       setUploading(false);
     }
   };
@@ -82,13 +84,15 @@ export const AvatarPicker = forwardRef<AvatarPickerRef, AvatarPickerProps>(funct
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
+      base64: true,
     });
 
     close();
 
     if (!result.canceled && result.assets[0]) {
       setUploading(true);
-      onChange(result.assets[0].uri);
+      const { uri, base64 } = result.assets[0];
+      onChange(base64 ? `data:image/jpeg;base64,${base64}` : uri);
       setUploading(false);
     }
   };

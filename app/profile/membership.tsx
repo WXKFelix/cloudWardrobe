@@ -14,21 +14,13 @@ const levelLabels = { free: '免费版', standard: '标准版', premium: '尊享
 
 export default function MembershipScreen() {
   const router = useRouter();
-  const { membershipLevel, points, redeemPoints } = useAppStore();
+  const { membershipLevel, points, pointHistory, redeemQuota } = useAppStore();
   const [showRedeem, setShowRedeem] = useState(false);
   const [redeemMsg, setRedeemMsg] = useState('');
 
-  const nextLevelPoints = 1000;
-  const progress = Math.min(100, Math.round((points / nextLevelPoints) * 100));
-
-  const handleRedeem = (cost: number, reward: string) => {
-    if (redeemPoints(cost)) {
-      setRedeemMsg(`已成功兑换：${reward}`);
-      setShowRedeem(true);
-    } else {
-      setRedeemMsg('积分不足，继续打卡穿搭可获取积分');
-      setShowRedeem(true);
-    }
+  const handleRedeem = () => {
+    setRedeemMsg(redeemQuota() ? '已增加 10 件衣橱容量' : '积分不足，每日首次穿搭打卡可获得 10 积分。');
+    setShowRedeem(true);
   };
 
   return (
@@ -38,10 +30,7 @@ export default function MembershipScreen() {
       <Card style={styles.levelCard}>
         <Text style={styles.levelBadge}>{levelLabels[membershipLevel]}</Text>
         <Text style={styles.points}>{points} 积分</Text>
-        <Text style={styles.pointsHint}>距离升级还需 {Math.max(0, nextLevelPoints - points)} 积分</Text>
-        <View style={styles.progressBg}>
-          <View style={[styles.progressFill, { width: `${progress}%` }]} />
-        </View>
+        <Text style={styles.pointsHint}>每日首次穿搭打卡可获得 10 积分</Text>
       </Card>
 
       <Text style={styles.sectionTitle}>会员权益</Text>
@@ -59,17 +48,19 @@ export default function MembershipScreen() {
       <Card style={styles.redeemCard}>
         <Text style={styles.redeemTitle}>云空间 +10 件</Text>
         <Text style={styles.redeemCost}>200 积分</Text>
-        <Button title="立即兑换" onPress={() => handleRedeem(200, '云空间 +10 件')} variant="outline" />
+        <Button title="立即兑换" onPress={handleRedeem} variant="outline" />
       </Card>
-      <Card style={styles.redeemCard}>
-        <Text style={styles.redeemTitle}>免费取衣 1 次</Text>
-        <Text style={styles.redeemCost}>500 积分</Text>
-        <Button title="立即兑换" onPress={() => handleRedeem(500, '免费取衣 1 次')} variant="outline" />
-      </Card>
+      <Text style={styles.sectionTitle}>积分明细</Text>
+      {pointHistory.length ? pointHistory.map((entry, index) => (
+        <Card key={`${entry.date}-${index}`} style={styles.redeemCard}>
+          <Text style={styles.redeemTitle}>{entry.reason}</Text>
+          <Text style={styles.redeemCost}>{entry.date} · {entry.change > 0 ? '+' : ''}{entry.change}</Text>
+        </Card>
+      )) : <Text style={styles.pointsHint}>暂无积分记录</Text>}
 
       <ModalSheet
         visible={showRedeem}
-        title={redeemMsg.includes('成功') ? '✅ 兑换成功' : '提示'}
+        title={redeemMsg.startsWith('已增加') ? '✅ 兑换成功' : '提示'}
         message={redeemMsg}
         primaryAction={{ label: '知道了', onPress: () => setShowRedeem(false) }}
         onClose={() => setShowRedeem(false)}
@@ -91,15 +82,6 @@ const styles = StyleSheet.create({
   },
   points: { ...typography.hero, color: colors.primary },
   pointsHint: { ...typography.caption, color: colors.textSecondary, marginTop: 4 },
-  progressBg: {
-    width: '100%',
-    height: 8,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.full,
-    marginTop: spacing.md,
-    overflow: 'hidden',
-  },
-  progressFill: { height: '100%', backgroundColor: colors.accent },
   sectionTitle: { ...typography.label, color: colors.text, marginBottom: spacing.sm },
   benefitRow: {
     flexDirection: 'row',

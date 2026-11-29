@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Card } from '@/components/ui/Card';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const [info, setInfo] = useState<'terms' | 'privacy'>();
   const { settings, updateSettings } = useAppStore();
 
   return (
@@ -62,9 +65,18 @@ export default function SettingsScreen() {
       <Text style={styles.sectionTitle}>关于</Text>
       <Card style={styles.card}>
         <InfoRow label="当前版本" value="v1.0.0 原型" />
-        <InfoRow label="用户协议" value="查看 ›" onPress={() => {}} />
-        <InfoRow label="隐私政策" value="查看 ›" onPress={() => {}} last />
+        <InfoRow label="使用说明" value="查看 ›" onPress={() => setInfo('terms')} />
+        <InfoRow label="照片与数据" value="查看 ›" onPress={() => setInfo('privacy')} last />
       </Card>
+      <ModalSheet
+        visible={Boolean(info)}
+        title={info === 'privacy' ? '照片与数据' : '使用说明'}
+        message={info === 'privacy'
+          ? '衣橱、头像和打卡保存在当前设备。照片识别和试穿时，相关照片会发送至阿里云百炼处理。'
+          : '云衣柜当前用于本机体验。请使用本人或已获授权的照片。试穿预览由 AI 生成，仅供搭配参考。'}
+        primaryAction={{ label: '关闭', onPress: () => setInfo(undefined) }}
+        onClose={() => setInfo(undefined)}
+      />
     </ScreenContainer>
   );
 }

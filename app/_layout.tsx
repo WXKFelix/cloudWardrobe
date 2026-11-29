@@ -1,8 +1,24 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useAppStore } from '@/store/useAppStore';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { colors } from '@/constants/theme';
 
 export default function RootLayout() {
+  const [ready, setReady] = useState(useAppStore.persist.hasHydrated());
+  useEffect(() => {
+    if (ready) return;
+    const unsubscribe = useAppStore.persist.onFinishHydration(() => setReady(true));
+    if (useAppStore.persist.hasHydrated()) setReady(true);
+    else void Promise.resolve(useAppStore.persist.rehydrate()).finally(() => setReady(true));
+    return unsubscribe;
+  }, [ready]);
+
+  if (!ready) {
+    return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.primary} /></View>;
+  }
+
   return (
     <>
       <StatusBar style="dark" />

@@ -44,6 +44,7 @@ export default function AddScreen() {
   const addClothing = useAppStore((s) => s.addClothing);
   const cloudUsed = useAppStore((s) => s.clothing.length);
   const cloudQuota = useAppStore((s) => s.cloudQuota);
+  const atCapacity = cloudUsed >= cloudQuota;
   const [mode, setMode] = useState<'photo' | 'manual'>('photo');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ClothingCategory>();
@@ -146,8 +147,10 @@ export default function AddScreen() {
   };
 
   const handleSave = () => {
-    const savedImageUri = mode === 'photo' ? imageUri : undefined;
-    if (!category || (mode === 'photo' && !savedImageUri)) return;
+    const savedImageUri = mode === 'photo'
+      ? photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : imageUri
+      : undefined;
+    if (atCapacity || !category || (mode === 'photo' && !savedImageUri)) return;
     const selectedColor = color ?? unknownColor;
     const clothingName = name.trim() || (savedImageUri ? categoryLabels[category] : '');
     if (!clothingName) return;
@@ -162,7 +165,6 @@ export default function AddScreen() {
     addClothing({
       name: clothingName,
       imageUri: savedImageUri,
-      tryOnImageUri: savedImageUri && photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : undefined,
       category,
       color: selectedColor.name,
       colorHex: selectedColor.hex,
@@ -294,14 +296,18 @@ export default function AddScreen() {
       <Button
         title="保存到衣橱"
         onPress={handleSave}
-        disabled={isPicking || !category || (mode === 'photo' ? !imageUri : !name.trim())}
+        disabled={atCapacity || isPicking || !category || (mode === 'photo' ? !imageUri : !name.trim())}
         style={{ marginTop: spacing.lg }}
       />
+
+      {atCapacity ? (
+        <Button title="容量已满，查看扩容" variant="outline" onPress={() => router.push('/profile/cloud-storage')} />
+      ) : null}
 
       <ModalSheet
         visible={showSuccess}
         title="✅ 录入成功"
-        message="衣物已添加到本次会话的衣橱。"
+        message="衣物已添加到当前设备的衣橱。"
         primaryAction={{ label: '查看衣橱', onPress: resetAndGoWardrobe }}
         secondaryAction={{
           label: '继续录入',

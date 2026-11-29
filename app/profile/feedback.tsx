@@ -1,5 +1,6 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -9,25 +10,60 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { feedbackCategories } from '@/constants/mockData';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 
+const apiUrl = process.env.EXPO_PUBLIC_TRY_ON_API_URL || 'http://localhost:8787';
+
 export default function FeedbackScreen() {
   const router = useRouter();
   const [category, setCategory] = useState(feedbackCategories[0]);
   const [content, setContent] = useState('');
   const [contact, setContact] = useState('');
-  const [attached, setAttached] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [image, setImage] = useState<string>();
+  const [receipt, setReceipt] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = () => {
+  const pickAttachment = async () => {
+    setError('');
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], base64: Platform.OS !== 'web', quality: 0.8,
+      });
+      if (!result.canceled) {
+        const asset = result.assets[0];
+        setImage(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+      }
+    } catch {
+      setError('无法读取截图，可以继续提交文字反馈。');
+    }
+  };
+
+  const handleSubmit = async () => {
     if (content.trim().length < 10) {
       setError('反馈内容至少 10 个字');
       return;
     }
     setError('');
-    setShowSuccess(true);
-    setContent('');
-    setContact('');
-    setAttached(false);
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${apiUrl.replace(/\/$/, '')}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category, content, contact, image }),
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result.id !== 'string') {
+        setError(response.status === 404 ? '请更新并重启后端后再提交。' : result.error || '反馈提交失败，请重试。');
+        return;
+      }
+      setReceipt(result.id);
+      setContent('');
+      setContact('');
+      setImage(undefined);
+    } catch {
+      setError('无法连接反馈服务，填写的内容已保留。');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -52,6 +88,7 @@ export default function FeedbackScreen() {
         value={content}
         onChangeText={setContent}
         placeholder="请描述你的问题或建议（至少 10 字）"
+        maxLength={2000}
         multiline
         numberOfLines={5}
         style={styles.textarea}
@@ -61,35 +98,33 @@ export default function FeedbackScreen() {
       <Input
         label="联系方式（选填）"
         value={contact}
+        maxLength={128}
         onChangeText={setContact}
         placeholder="手机号或邮箱，方便我们回复"
         style={{ marginTop: spacing.md }}
       />
 
-      <Pressable onPress={() => setAttached(true)} style={styles.attachBtn}>
+      <Pressable disabled={isSubmitting} onPress={() => void pickAttachment()} style={styles.attachBtn}>
         <Text style={styles.attachIcon}>📎</Text>
         <Text style={styles.attachText}>
-          {attached ? '已添加截图（模拟）' : '添加截图'}
+          {image ? '更换截图' : '添加截图'}
         </Text>
       </Pressable>
 
-      <Button title="提交反馈" onPress={handleSubmit} style={{ marginTop: spacing.lg }} />
+      {image ? (
+        <>
+          <Image source={{ uri: image }} resizeMode="contain" style={{ width: '100%', height: 120 }} accessibilityLabel="反馈截图" />
+          <Button title="移除截图" variant="ghost" disabled={isSubmitting} onPress={() => setImage(undefined)} />
+        </>
+      ) : null}
+      <Button title={isSubmitting ? '提交中…' : '提交反馈'} disabled={isSubmitting} onPress={() => void handleSubmit()} style={{ marginTop: spacing.lg }} />
 
       <ModalSheet
-        visible={showSuccess}
-        title="✅ 提交成功"
-        message="感谢你的反馈！我们会在 24 小时内处理并回复。"
-        primaryAction={{
-          label: '返回',
-          onPress: () => {
-            setShowSuccess(false);
-            router.back();
-          },
-        }}
-        onClose={() => {
-          setShowSuccess(false);
-          router.back();
-        }}
+        visible={Boolean(receipt)}
+        title="反馈已接收"
+        message={`记录编号：${receipt}`}
+        primaryAction={{ label: '返回', onPress: () => { setReceipt(''); router.back(); } }}
+        onClose={() => setReceipt('')}
       />
     </ScreenContainer>
   );

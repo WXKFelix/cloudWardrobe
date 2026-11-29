@@ -6,7 +6,6 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/PasswordInput';
-import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useAppStore } from '@/store/useAppStore';
 import { colors, spacing, typography } from '@/constants/theme';
 
@@ -16,7 +15,6 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('demo');
   const [password, setPassword] = useState('demo1234');
   const [error, setError] = useState('');
-  const [showPromo, setShowPromo] = useState(false);
 
   const handleLogin = () => {
     if (!username.trim() || !password.trim()) {
@@ -24,12 +22,7 @@ export default function LoginScreen() {
       return;
     }
     login(username.trim());
-    setShowPromo(true);
-  };
-
-  const enterApp = () => {
-    setShowPromo(false);
-    router.replace('/(tabs)');
+    router.replace('/');
   };
 
   return (
@@ -37,7 +30,7 @@ export default function LoginScreen() {
       <BackButton onPress={() => router.back()} style={styles.back} />
 
       <Text style={styles.title}>欢迎回来</Text>
-      <Text style={styles.subtitle}>登录你的云衣柜账号</Text>
+      <Text style={styles.subtitle}>本机体验 · 衣橱数据保存在当前设备</Text>
 
       <Input
         label="账号名称"
@@ -61,13 +54,6 @@ export default function LoginScreen() {
         <Text style={styles.link}>还没有账号？立即注册</Text>
       </Pressable>
 
-      <ModalSheet
-        visible={showPromo}
-        title="🎁 会员专享福利"
-        message="登录成功！本周穿搭打卡满 5 天，可获赠云空间扩容 10 件。"
-        primaryAction={{ label: '进入首页', onPress: enterApp }}
-        onClose={enterApp}
-      />
     </ScreenContainer>
   );
 }

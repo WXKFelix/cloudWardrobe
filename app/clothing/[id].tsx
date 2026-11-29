@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ClothingTryOn } from '@/components/ClothingTryOn';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Card } from '@/components/ui/Card';
 import { categoryLabels } from '@/constants/mockData';
 import { colors, radius, spacing, typography } from '@/constants/theme';
@@ -13,6 +16,12 @@ export default function ClothingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const item = useAppStore((s) => s.clothing.find((c) => c.id === id));
+
+  const updateClothing = useAppStore((s) => s.updateClothing);
+  const removeClothing = useAppStore((s) => s.removeClothing);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!item) {
     return (
@@ -27,6 +36,7 @@ export default function ClothingDetailScreen() {
   const rows = [
     { label: '类别', value: categoryLabels[item.category] },
     { label: '颜色', value: item.color },
+    { label: '状态', value: { normal: '可穿', washing: '待清洗', in_storage: '在库' }[item.status] },
     { label: '季节', value: item.season },
     { label: '场合', value: item.occasion },
     { label: '穿着次数', value: `${item.wearCount} 次` },
@@ -73,12 +83,40 @@ export default function ClothingDetailScreen() {
       ) : null}
 
       <View style={styles.actions}>
-        <Button title="标记待清洗" onPress={() => {}} variant="outline" />
-        <Button title="存入云仓库" onPress={() => {}} variant="secondary" />
-        <Button title="发起捐赠" onPress={() => {}} variant="ghost" />
+        <Button title="编辑衣物名称" onPress={() => { setName(item.name); setEditing(true); }} variant="outline" />
+        {item.status !== 'in_storage' ? (
+          <Button
+            title={item.status === 'washing' ? '标记已清洗' : '标记待清洗'}
+            onPress={() => updateClothing(item.id, { status: item.status === 'washing' ? 'normal' : 'washing' })}
+            variant="outline"
+          />
+        ) : null}
+        <Button title="移出衣橱" onPress={() => setConfirmDelete(true)} variant="ghost" />
       </View>
-
-      <Text style={styles.hint}>仓储 / 捐赠功能将在 Phase 2 实现（当前为 UI 原型）</Text>
+      <ModalSheet
+        visible={editing}
+        title="编辑衣物名称"
+        onClose={() => setEditing(false)}
+        secondaryAction={{ label: '取消', onPress: () => setEditing(false) }}
+      >
+        <Input label="衣物名称" value={name} onChangeText={setName} maxLength={80} />
+        <Button title="保存名称" disabled={!name.trim()} onPress={() => {
+          updateClothing(item.id, { name: name.trim() });
+          setEditing(false);
+        }} />
+      </ModalSheet>
+      <ModalSheet
+        visible={confirmDelete}
+        title="移出衣橱？"
+        message={`「${item.name}」将从此设备的衣橱和搭配候选中移除。`}
+        onClose={() => setConfirmDelete(false)}
+        secondaryAction={{ label: '取消', onPress: () => setConfirmDelete(false) }}
+        primaryAction={{ label: '确认移除', onPress: () => {
+          setConfirmDelete(false);
+          removeClothing(item.id);
+          router.replace('/(tabs)/wardrobe');
+        } }}
+      />
     </ScreenContainer>
   );
 }
@@ -100,5 +138,4 @@ const styles = StyleSheet.create({
   rowLabel: { ...typography.body, color: colors.textSecondary },
   rowValue: { ...typography.label, color: colors.text },
   actions: { gap: spacing.sm },
-  hint: { ...typography.caption, color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
 });

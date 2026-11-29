@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createServer, type IncomingMessage } from 'node:http';
 
 const apiKey = process.env.DASHSCOPE_API_KEY?.trim();
@@ -20,12 +23,12 @@ class RequestError extends Error {
   }
 }
 
-async function readBody(request: IncomingMessage) {
+async function readBody(request: IncomingMessage, limit = maxBodyBytes) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > maxBodyBytes) throw new RequestError(413, '照片太大，请选择较小的照片。');
+    if (size > limit) throw new RequestError(413, '照片太大，请选择较小的照片。');
     chunks.push(chunk);
   }
 
@@ -191,13 +194,32 @@ async function recognizeClothing(request: IncomingMessage, signal: AbortSignal, 
   };
 }
 
+async function saveFeedback(request: IncomingMessage) {
+  const { category, content, contact, image } = (await readBody(request, 6 * 1024 * 1024)) ?? {};
+  if (typeof category !== 'string' || !category.trim() || category.length > 40 ||
+      typeof content !== 'string' || content.trim().length < 10 || content.length > 2000 ||
+      (contact !== undefined && (typeof contact !== 'string' || contact.length > 128))) {
+    throw new RequestError(400, '请检查反馈类型、内容及联系方式。');
+  }
+  const attachment = image == null ? null : validateImage(image);
+  const id = randomUUID();
+  const directory = process.env.FEEDBACK_DATA_DIR || 'data/feedback';
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await writeFile(join(directory, `${id}.json`), JSON.stringify({
+    id, category, content: content.trim(), contact: contact?.trim() || null, attachment,
+    createdAt: new Date().toISOString(),
+  }), { flag: 'wx', mode: 0o600 });
+  return { id };
+}
+
 createServer({ requestTimeout: 30_000 }, async (request, response) => {
   const send = (status: number, body: object) => {
     response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(body));
   };
   const recognizing = request.url === '/recognize-clothing';
-  if (!recognizing && request.url !== '/try-on') return send(404, { error: '接口不存在。' });
+  const feedback = request.url === '/feedback';
+  if (!feedback && !recognizing && request.url !== '/try-on') return send(404, { error: '接口不存在。' });
 
   const origin = request.headers.origin;
   if (origin && origin !== webOrigin) return send(403, { error: '当前页面来源未配置。' });
@@ -216,6 +238,16 @@ createServer({ requestTimeout: 30_000 }, async (request, response) => {
   if (request.method !== 'POST') return send(405, { error: '请求方式有误。' });
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     return send(415, { error: '请求格式有误。' });
+  }
+  if (feedback) {
+    try {
+      send(201, await saveFeedback(request));
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof RequestError) send(error.status, { error: error.message });
+      else send(500, { error: '暂时无法保存反馈，请稍后重试。' });
+    }
+    return;
   }
   if (!apiKey) return send(503, { error: '服务尚未配置阿里云百炼密钥（DASHSCOPE_API_KEY）。' });
   if (generating) return send(429, { error: '正在处理另一张照片，请稍后重试。' });
