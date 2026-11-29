@@ -20,7 +20,7 @@ class RequestError extends Error {
   }
 }
 
-async function readImages(request: IncomingMessage) {
+async function readBody(request: IncomingMessage) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
@@ -29,14 +29,16 @@ async function readImages(request: IncomingMessage) {
     chunks.push(chunk);
   }
 
-  let body;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
     throw new RequestError(400, '请求格式有误。');
   }
 
-  const { personImage, garmentImage, garments } = body ?? {};
+}
+
+async function readImages(request: IncomingMessage) {
+  const { personImage, garmentImage, garments } = (await readBody(request)) ?? {};
   const references: unknown = garments ?? [{ category: 'top', image: garmentImage }];
   if (!Array.isArray(references) || references.length < 1 || references.length > 3) {
     throw new RequestError(400, '请选择 1 至 3 件衣物。');
@@ -86,7 +88,7 @@ interface DashScopeResponse {
 }
 
 interface ImageEditResponse extends DashScopeResponse {
-  output?: { choices?: Array<{ message?: { content?: Array<{ image?: string }> } }> };
+  output?: { choices?: Array<{ message?: { content?: Array<{ image?: string; text?: string }> } }> };
 }
 
 async function generateTryOn(images: Awaited<ReturnType<typeof readImages>>, signal: AbortSignal, trace: FailureTrace) {
@@ -104,24 +106,33 @@ async function editImage(
 ) {
   const references = garments.map((item, index) => `第 ${index + 1} 张图是参考${garmentLabels[item.category]}`).join('，');
   enterStage(trace, `edit-${garments.map((item) => item.category).join('-')}`);
+  const result = await callVision({
+    model,
+    input: {
+      messages: [{
+        role: 'user',
+        content: [
+          ...garments.map((item) => ({ image: item.image })),
+          { image: person },
+          { text: `${references}。以最后一张人物照片为底图，把人物身上对应部位全部换成各参考图里的衣物。保留人物的脸、体型、姿势、背景、画面比例和其他衣物。尽量还原参考图的款式、颜色和细节。输出一张自然的试穿照片。` },
+        ],
+      }],
+    },
+    parameters: { n: 1, prompt_extend: false },
+  }, signal, trace);
+  const image = result.output?.choices?.[0]?.message?.content?.find(
+    (part) => typeof part.image === 'string' && /^https:\/\//i.test(part.image)
+  )?.image;
+  if (!image) throw new RequestError(502, '百炼未返回上身预览图片。');
+  return image;
+}
+
+async function callVision(body: object, signal: AbortSignal, trace: FailureTrace) {
   const response = await fetch(`${modelBaseUrl}/services/aigc/multimodal-generation/generation`, {
     method: 'POST',
     redirect: 'error',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      input: {
-        messages: [{
-          role: 'user',
-          content: [
-            ...garments.map((item) => ({ image: item.image })),
-            { image: person },
-            { text: `${references}。以最后一张人物照片为底图，把人物身上对应部位全部换成各参考图里的衣物。保留人物的脸、体型、姿势、背景、画面比例和其他衣物。尽量还原参考图的款式、颜色和细节。输出一张自然的试穿照片。` },
-          ],
-        }],
-      },
-      parameters: { n: 1, prompt_extend: false },
-    }),
+    body: JSON.stringify(body),
     signal,
   });
   trace.upstreamStatus = response.status;
@@ -134,16 +145,50 @@ async function editImage(
   }
   if (response.status === 429) throw new RequestError(429, '百炼调用频率过高，请稍后重试。');
   if (response.status === 404 && modelBaseUrl === defaultBaseUrl) {
-    throw new RequestError(502, '百炼图像编辑返回 404，请确认模型可用，并在服务端设置业务空间的 DASHSCOPE_BASE_URL。');
+    throw new RequestError(502, '百炼模型接口返回 404，请确认模型可用，并在服务端设置业务空间的 DASHSCOPE_BASE_URL。');
   }
   if (!response.ok || !result || result.code) {
     throw new RequestError(502, '百炼请求失败，请检查模型额度和照片格式。');
   }
-  const image = result.output?.choices?.[0]?.message?.content?.find(
-    (part) => typeof part.image === 'string' && /^https:\/\//i.test(part.image)
-  )?.image;
-  if (!image) throw new RequestError(502, '百炼未返回上身预览图片。');
-  return image;
+  return result;
+}
+
+const recognitionColors = ['黑', '白', '蓝', '灰', '米', '红', '绿', '黄', '棕', '紫', '粉', '橙', '多色'];
+
+async function recognizeClothing(request: IncomingMessage, signal: AbortSignal, trace: FailureTrace) {
+  const image = validateImage((await readBody(request))?.image);
+  enterStage(trace, 'recognize-clothing');
+  const result = await callVision({
+    model: 'qwen3.6-flash',
+    parameters: { enable_thinking: false },
+    input: {
+      messages: [{
+        role: 'user',
+        content: [
+          { image },
+          { text: `识别图中最主要的一件衣物，忽略背景、包装和小面积印花。只返回 JSON 对象，字段为 name、category、color。name 为简短中文名称，不猜测品牌。category 只能为 top（上衣）、bottom（裤子）、shoes（鞋子）、outerwear（外套）、accessory（配饰）。color 只能为 ${recognitionColors.join('、')}。不确定的字段用 null，无法确定主体时三个字段均为 null。` },
+        ],
+      }],
+    },
+  }, signal, trace);
+
+  const content = result.output?.choices?.[0]?.message?.content;
+  const output = content?.map(({ text }) => text ?? '').join('').trim();
+  let draft;
+  try {
+    draft = JSON.parse(output?.replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, '') ?? '');
+  } catch {
+    throw new RequestError(502, '百炼未返回有效的衣物识别结果。');
+  }
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) {
+    throw new RequestError(502, '百炼未返回有效的衣物识别结果。');
+  }
+  const { name, category, color } = draft;
+  return {
+    name: typeof name === 'string' ? name.trim().slice(0, 40) || null : null,
+    category: typeof category === 'string' && (category === 'accessory' || Object.hasOwn(garmentLabels, category)) ? category : null,
+    color: typeof color === 'string' && recognitionColors.includes(color) ? color : null,
+  };
 }
 
 createServer({ requestTimeout: 30_000 }, async (request, response) => {
@@ -151,7 +196,8 @@ createServer({ requestTimeout: 30_000 }, async (request, response) => {
     response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (request.url !== '/try-on') return send(404, { error: '接口不存在。' });
+  const recognizing = request.url === '/recognize-clothing';
+  if (!recognizing && request.url !== '/try-on') return send(404, { error: '接口不存在。' });
 
   const origin = request.headers.origin;
   if (origin && origin !== webOrigin) return send(403, { error: '当前页面来源未配置。' });
@@ -171,20 +217,24 @@ createServer({ requestTimeout: 30_000 }, async (request, response) => {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     return send(415, { error: '请求格式有误。' });
   }
-  if (!apiKey) return send(503, { error: '试穿服务尚未配置 阿里云百炼密钥（DASHSCOPE_API_KEY）。' });
-  if (generating) return send(429, { error: '正在生成另一张上身图，请稍后重试。' });
+  if (!apiKey) return send(503, { error: '服务尚未配置阿里云百炼密钥（DASHSCOPE_API_KEY）。' });
+  if (generating) return send(429, { error: '正在处理另一张照片，请稍后重试。' });
 
   generating = true;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000);
+  const timeout = setTimeout(() => controller.abort(), recognizing ? 25_000 : 120_000);
   response.on('close', () => controller.abort());
   const trace: FailureTrace = { stage: 'read-input' };
   try {
+    if (recognizing) {
+      send(200, await recognizeClothing(request, controller.signal, trace));
+      return;
+    }
     const images = await readImages(request);
     const imageUri = await generateTryOn(images, controller.signal, trace);
     send(200, { imageUri });
   } catch (error) {
-    console.error('[try-on] 失败', JSON.stringify({
+    console.error(recognizing ? '[recognize-clothing] 失败' : '[try-on] 失败', JSON.stringify({
       stage: trace.stage,
       upstreamStatus: trace.upstreamStatus ?? null,
       code: trace.code ?? null,
@@ -192,8 +242,8 @@ createServer({ requestTimeout: 30_000 }, async (request, response) => {
     }));
     if (response.destroyed) return;
     if (error instanceof RequestError) send(error.status, { error: error.message });
-    else if (controller.signal.aborted) send(504, { error: '生成超时，请稍后重试。' });
-    else send(502, { error: '无法连接试穿服务，请稍后重试。' });
+    else if (controller.signal.aborted) send(504, { error: recognizing ? '识别超时，请稍后重试。' : '生成超时，请稍后重试。' });
+    else send(502, { error: recognizing ? '无法连接识别服务，请稍后重试。' : '无法连接试穿服务，请稍后重试。' });
   } finally {
     clearTimeout(timeout);
     controller.abort();

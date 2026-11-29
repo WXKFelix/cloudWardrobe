@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -18,7 +18,18 @@ const colorOptions = [
   { name: '蓝', hex: '#4A7FBF' },
   { name: '灰', hex: '#9E9E9E' },
   { name: '米', hex: '#D4C4A8' },
+  { name: '红', hex: '#BF454B' },
+  { name: '绿', hex: '#52836A' },
+  { name: '黄', hex: '#D4A737' },
+  { name: '棕', hex: '#795548' },
+  { name: '紫', hex: '#8566A0' },
+  { name: '粉', hex: '#DD8CA7' },
+  { name: '橙', hex: '#D87639' },
+  { name: '多色', hex: '#77889D' },
 ];
+
+const unknownColor = { name: '未填写', hex: '#A5ADA9' };
+const apiUrl = process.env.EXPO_PUBLIC_TRY_ON_API_URL || 'http://localhost:8787';
 
 export default function AddScreen() {
   const router = useRouter();
@@ -27,13 +38,46 @@ export default function AddScreen() {
   const cloudQuota = useAppStore((s) => s.cloudQuota);
   const [mode, setMode] = useState<'photo' | 'manual'>('photo');
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<ClothingCategory>('top');
-  const [color, setColor] = useState(colorOptions[0]);
+  const [category, setCategory] = useState<ClothingCategory>();
+  const [color, setColor] = useState<(typeof colorOptions)[number]>();
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset>();
   const imageUri = photo?.uri;
   const [photoError, setPhotoError] = useState('');
   const [isPicking, setIsPicking] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+
+  const [recognition, setRecognition] = useState<'idle' | 'loading' | 'ready' | 'partial' | 'failed'>('idle');
+  const recognitionRequest = useRef<AbortController | null>(null);
+  const editedFields = useRef(new Set<'name' | 'category' | 'color'>());
+
+  useEffect(() => () => recognitionRequest.current?.abort(), []);
+
+  const recognize = async (asset: ImagePicker.ImagePickerAsset) => {
+    recognitionRequest.current?.abort();
+    const controller = new AbortController();
+    recognitionRequest.current = controller;
+    setRecognition('loading');
+    try {
+      const image = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
+      const response = await fetch(`${apiUrl.replace(/\/$/, '')}/recognize-clothing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Recognition failed');
+      const result = await response.json();
+      if (controller.signal.aborted) return;
+      const recognizedCategory = categories.find((option) => option === result.category);
+      const recognizedColor = colorOptions.find((option) => option.name === result.color);
+      if (typeof result.name === 'string' && !editedFields.current.has('name')) setName(result.name);
+      if (recognizedCategory && !editedFields.current.has('category')) setCategory(recognizedCategory);
+      if (recognizedColor && !editedFields.current.has('color')) setColor(recognizedColor);
+      setRecognition(recognizedCategory && recognizedColor ? 'ready' : 'partial');
+    } catch {
+      if (!controller.signal.aborted) setRecognition('failed');
+    }
+  };
 
   const pickPhoto = async (source: 'camera' | 'library') => {
     setPhotoError('');
@@ -53,7 +97,15 @@ export default function AddScreen() {
       const result = source === 'camera'
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
-      if (!result.canceled) setPhoto(result.assets[0]);
+      if (!result.canceled) {
+        const asset = result.assets[0];
+        editedFields.current.clear();
+        setName('');
+        setCategory(undefined);
+        setColor(undefined);
+        setPhoto(asset);
+        void recognize(asset);
+      }
     } catch {
       setPhotoError(source === 'camera'
         ? '无法打开相机。请检查相机权限，或从相册选择照片。'
@@ -65,7 +117,8 @@ export default function AddScreen() {
 
   const handleSave = () => {
     const savedImageUri = mode === 'photo' ? imageUri : undefined;
-    if (mode === 'photo' && !savedImageUri) return;
+    if (!category || (mode === 'photo' && !savedImageUri)) return;
+    const selectedColor = color ?? unknownColor;
     const clothingName = name.trim() || (savedImageUri ? categoryLabels[category] : '');
     if (!clothingName) return;
     const emojiMap: Record<ClothingCategory, string> = {
@@ -75,13 +128,14 @@ export default function AddScreen() {
       outerwear: '🧥',
       accessory: '👜',
     };
+    recognitionRequest.current?.abort();
     addClothing({
       name: clothingName,
       imageUri: savedImageUri,
       tryOnImageUri: savedImageUri && photo?.base64 ? `data:image/jpeg;base64,${photo.base64}` : undefined,
       category,
-      color: color.name,
-      colorHex: color.hex,
+      color: selectedColor.name,
+      colorHex: selectedColor.hex,
       season: '四季',
       occasion: '日常',
       emoji: emojiMap[category],
@@ -89,6 +143,10 @@ export default function AddScreen() {
     setShowSuccess(true);
     setName('');
     setPhoto(undefined);
+    setCategory(undefined);
+    setColor(undefined);
+    setRecognition('idle');
+    editedFields.current.clear();
     setPhotoError('');
   };
 
@@ -112,7 +170,13 @@ export default function AddScreen() {
           <Text style={[styles.modeText, mode === 'photo' && styles.modeTextActive]}>📸 照片录入</Text>
         </Pressable>
         <Pressable
-          onPress={() => setMode('manual')}
+          onPress={() => {
+            if (recognition === 'loading') {
+              recognitionRequest.current?.abort();
+              setRecognition('idle');
+            }
+            setMode('manual');
+          }}
           style={[styles.modeBtn, mode === 'manual' && styles.modeBtnActive]}
         >
           <Text style={[styles.modeText, mode === 'manual' && styles.modeTextActive]}>✏️ 手动添加</Text>
@@ -152,18 +216,28 @@ export default function AddScreen() {
               />
             ) : null}
           </View>
+          <Text style={styles.photoHint}>
+            {recognition === 'loading' ? '正在识别衣物，可以先手动填写。'
+              : recognition === 'ready' ? '已识别，可直接保存或调整。'
+              : recognition === 'partial' ? '部分信息未识别，可手动补充。'
+              : recognition === 'failed' ? '识别失败，可手动填写或重试。'
+              : '照片会发送给阿里云百炼识别衣物信息。'}
+          </Text>
+          {photo && (recognition === 'failed' || recognition === 'partial' || recognition === 'idle') ? (
+            <Button title="识别衣物" variant="ghost" disabled={isPicking} onPress={() => void recognize(photo)} />
+          ) : null}
           {photoError ? <Text accessibilityLiveRegion="polite" style={styles.photoError}>{photoError}</Text> : null}
         </Card>
       ) : null}
 
-      <Input label={mode === 'photo' ? '衣物名称（选填）' : '衣物名称'} value={name} onChangeText={setName} placeholder="例如：蓝色条纹衬衫" />
+      <Input label={mode === 'photo' ? '衣物名称（选填）' : '衣物名称'} value={name} onChangeText={(value) => { editedFields.current.add('name'); setName(value); }} placeholder="例如：蓝色条纹衬衫" />
 
       <Text style={styles.fieldLabel}>类别</Text>
       <View style={styles.chips}>
         {categories.map((cat) => (
           <Pressable
             key={cat}
-            onPress={() => setCategory(cat)}
+            onPress={() => { editedFields.current.add('category'); setCategory(cat); }}
             style={[styles.chip, category === cat && styles.chipActive]}
           >
             <Text style={[styles.chipText, category === cat && styles.chipTextActive]}>
@@ -173,13 +247,13 @@ export default function AddScreen() {
         ))}
       </View>
 
-      <Text style={styles.fieldLabel}>颜色</Text>
+      <Text style={styles.fieldLabel}>颜色（选填）</Text>
       <View style={styles.chips}>
         {colorOptions.map((c) => (
           <Pressable
             key={c.name}
-            onPress={() => setColor(c)}
-            style={[styles.colorChip, color.name === c.name && styles.colorChipActive]}
+            onPress={() => { editedFields.current.add('color'); setColor(c); }}
+            style={[styles.colorChip, color?.name === c.name && styles.colorChipActive]}
           >
             <View style={[styles.colorDot, { backgroundColor: c.hex }]} />
             <Text style={styles.chipText}>{c.name}</Text>
@@ -190,7 +264,7 @@ export default function AddScreen() {
       <Button
         title="保存到衣橱"
         onPress={handleSave}
-        disabled={isPicking || (mode === 'photo' ? !imageUri : !name.trim())}
+        disabled={isPicking || !category || (mode === 'photo' ? !imageUri : !name.trim())}
         style={{ marginTop: spacing.lg }}
       />
 
