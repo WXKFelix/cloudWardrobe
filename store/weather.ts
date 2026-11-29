@@ -25,19 +25,20 @@ export const weatherCities = [
 ] as const;
 
 export type WeatherCity = typeof weatherCities[number];
-export type Forecast = { low: number; high: number; rainChance: number | null; day: string };
+export type Forecast = { low: number; high: number; rainChance: number | null; day: string; currentTemp: number | null; currentTime: string | null };
 
 export async function fetchForecast(city: WeatherCity, signal: AbortSignal): Promise<Forecast> {
   const query = new URLSearchParams({
     latitude: String(city.lat),
     longitude: String(city.lon),
+    current: 'temperature_2m',
     daily: 'temperature_2m_min,temperature_2m_max,precipitation_probability_max',
     forecast_days: '1',
     timezone: 'Asia/Shanghai',
   });
   const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal });
   if (!response.ok) throw new Error('Weather service unavailable');
-  const { daily } = await response.json();
+  const { current, daily } = await response.json();
   const low = daily?.temperature_2m_min?.[0];
   const high = daily?.temperature_2m_max?.[0];
   const rain = daily?.precipitation_probability_max?.[0];
@@ -45,7 +46,14 @@ export async function fetchForecast(city: WeatherCity, signal: AbortSignal): Pro
   if (!Number.isFinite(low) || !Number.isFinite(high) || low > high || typeof day !== 'string') {
     throw new Error('Invalid forecast');
   }
-  return { low, high, day, rainChance: Number.isFinite(rain) ? rain : null };
+  const timestamp = current?.time;
+  const currentTime = typeof timestamp === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(timestamp)
+    && timestamp.startsWith(day) ? timestamp.slice(11) : null;
+  return {
+    low, high, day, currentTime,
+    currentTemp: currentTime && Number.isFinite(current?.temperature_2m) ? current.temperature_2m : null,
+    rainChance: Number.isFinite(rain) ? rain : null,
+  };
 }
 
 export function outfitWeather(forecast: Forecast) {

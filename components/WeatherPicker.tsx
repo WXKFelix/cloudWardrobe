@@ -8,7 +8,7 @@ import { fetchForecast, weatherCities, type Forecast, type WeatherCity } from '@
 export function useHomeForecast(cityName: WeatherCity['name'] | null) {
   const [day, setDay] = useState(shanghaiDay);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ city: string; day: string; attempt: number; forecast?: Forecast }>();
+  const [result, setResult] = useState<{ city: string; day: string; forecast?: Forecast }>();
 
   useEffect(() => {
     const timer = setInterval(() => setDay(shanghaiDay()), 30_000);
@@ -19,26 +19,28 @@ export function useHomeForecast(cityName: WeatherCity['name'] | null) {
     const city = weatherCities.find(({ name }) => name === cityName);
     if (!city) return;
 
+    const refresh = setTimeout(() => setAttempt((n) => n + 1), 15 * 60_000);
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 8000);
     fetchForecast(city, controller.signal)
       .then((forecast) => {
-        if (active) setResult({ city: city.name, day, attempt, forecast: forecast.day === day ? forecast : undefined });
+        if (active) setResult({ city: city.name, day, forecast: forecast.day === day ? forecast : undefined });
       })
       .catch(() => {
-        if (active) setResult({ city: city.name, day, attempt });
+        if (active) setResult({ city: city.name, day });
       })
       .finally(() => clearTimeout(timeout));
     return () => {
       active = false;
       clearTimeout(timeout);
+      clearTimeout(refresh);
       controller.abort();
     };
   }, [cityName, day, attempt]);
 
-  const current = result?.city === cityName && result.day === day && result.attempt === attempt ? result : undefined;
-  return { forecast: current?.forecast, failed: !!current && !current.forecast, retry: () => setAttempt((n) => n + 1) };
+  const current = result?.city === cityName && result.day === day ? result : undefined;
+  return { forecast: current?.forecast, failed: !!current && !current.forecast, retry: () => { setResult(undefined); setAttempt((n) => n + 1); } };
 }
 
 function shanghaiDay() {
@@ -56,7 +58,7 @@ export function WeatherPicker({
   const [query, setQuery] = useState('');
   const cities = weatherCities.filter(({ name }) => name.includes(query.trim()));
   const summary = forecast
-    ? `${Math.round(forecast.low)}～${Math.round(forecast.high)}°C${forecast.rainChance === null ? '' : ` · 降水 ${forecast.rainChance}%`}`
+    ? `今日 ${Math.round(forecast.low)}～${Math.round(forecast.high)}°C${forecast.rainChance === null ? '' : ` · 全天最高降水概率 ${forecast.rainChance}%`}`
     : failed ? '天气暂不可用' : '正在获取天气…';
 
   return (
@@ -65,8 +67,21 @@ export function WeatherPicker({
         setOpen(!open);
         setQuery('');
       }} style={styles.badge}>
-        <Ionicons name="partly-sunny-outline" size={18} color={colors.primary} />
-        <Text style={styles.label}>{cityName ? `${cityName} · ${summary}` : '选择城市，查看天气穿搭'}</Text>
+        <View style={styles.icon}>
+          <Ionicons name="partly-sunny-outline" size={22} color={colors.primary} />
+        </View>
+        <View style={styles.details}>
+          <Text style={styles.title}>
+            {cityName ?? '选择城市，查看天气穿搭'}
+            {forecast?.currentTemp != null ? `  ·  当前 ${Math.round(forecast.currentTemp)}°C` : ''}
+          </Text>
+          {cityName && <Text style={styles.label}>{summary}</Text>}
+          {forecast && (
+            <Text style={styles.source}>
+              Open-Meteo{forecast.currentTemp != null ? ` · ${forecast.currentTime} 气温估计` : ''}
+            </Text>
+          )}
+        </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
       </Pressable>
       {failed && (
@@ -81,7 +96,7 @@ export function WeatherPicker({
           <View style={styles.cities}>
             {cities.map(({ name }) => (
               <Pressable key={name} accessibilityRole="button" accessibilityState={{ selected: name === cityName }}
-                style={[styles.action, name === cityName && styles.badge]} onPress={() => {
+                style={[styles.action, name === cityName && styles.selected]} onPress={() => {
                   if (name !== cityName) onSelect(name);
                   setOpen(false);
                 }}>
@@ -92,22 +107,30 @@ export function WeatherPicker({
           </View>
         </View>
       )}
-      {forecast && <Text style={styles.source}>今日预报 · Open-Meteo</Text>}
     </View>
   );
 }
 
 const useStyles = createThemedStyles((colors) => StyleSheet.create({
-  container: { marginBottom: spacing.md, alignItems: 'flex-start' },
+  container: { marginBottom: spacing.md },
   badge: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.md, minHeight: 44, borderRadius: radius.lg, backgroundColor: colors.ecoMuted,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: radius.lg, backgroundColor: colors.surface,
+    borderWidth: 1, borderColor: colors.borderLight,
   },
-  label: { ...typography.caption, color: colors.text },
+  icon: {
+    width: 38, height: 38, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.ecoMuted, borderRadius: radius.md,
+  },
+  details: { flex: 1, gap: 2 },
+  title: { ...typography.label, color: colors.text },
+  label: { ...typography.caption, color: colors.textSecondary },
+  selected: { backgroundColor: colors.ecoMuted, borderRadius: radius.md },
   panel: { alignSelf: 'stretch', padding: spacing.sm, marginTop: spacing.sm, backgroundColor: colors.surface, borderRadius: radius.lg },
   input: { minHeight: 44, paddingHorizontal: spacing.sm, color: colors.text, borderColor: colors.borderLight, borderWidth: 1, borderRadius: radius.lg },
   cities: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
   action: { minHeight: 44, paddingHorizontal: spacing.sm, justifyContent: 'center' },
   actionText: { ...typography.label, color: colors.primary },
-  source: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
+  source: { ...typography.caption, color: colors.textSecondary, fontSize: 11 },
 }));
