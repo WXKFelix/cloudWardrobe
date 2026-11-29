@@ -9,6 +9,7 @@ interface ScreenContainerProps {
   scroll?: boolean;
   style?: ViewStyle;
   padded?: boolean;
+  keyboardShouldPersistTaps?: 'handled';
 }
 
 export function ScreenContainer({
@@ -16,6 +17,7 @@ export function ScreenContainer({
   scroll = true,
   style,
   padded = true,
+  keyboardShouldPersistTaps,
 }: ScreenContainerProps) {
   const { styles } = useStyles();
   const insets = useSafeAreaInsets();
@@ -35,6 +37,7 @@ export function ScreenContainer({
         { paddingBottom: bottomPad },
         style,
       ]}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       showsVerticalScrollIndicator={false}
       bounces
     >

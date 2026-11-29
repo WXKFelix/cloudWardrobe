@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SectionHeader } from '@/components/SectionHeader';
 import { ClothingTryOn, type TryOnGarment } from '@/components/ClothingTryOn';
+import { WeatherPicker, useHomeForecast } from '@/components/WeatherPicker';
+import { outfitWeather } from '@/store/weather';
 import { OutfitCard } from '@/components/OutfitCard';
 import { Card } from '@/components/ui/Card';
 import { mockFashionTips } from '@/constants/mockData';
@@ -38,6 +40,10 @@ export default function HomeScreen() {
   const confirmOutfit = useAppStore((s) => s.confirmOutfit);
   const username = useAppStore((s) => s.username);
 
+  const cityName = useAppStore((s) => s.weatherCity);
+  const setWeatherCity = useAppStore((s) => s.setWeatherCity);
+  const weatherState = useHomeForecast(cityName);
+  const { forecast } = weatherState;
   const today = new Date();
   const stats = getWardrobeOverview(clothing, outfitDays, today);
   const reminders = clothing.flatMap<{ id: string; text: string; icon: 'water-outline' | 'archive-outline' }>((item) => {
@@ -45,18 +51,30 @@ export default function HomeScreen() {
     const days = daysSinceWorn(item.lastWornAt, today);
     return days >= 30 ? [{ id: item.id, text: `${item.name}已有 ${days} 天未穿`, icon: 'archive-outline' as const }] : [];
   });
-  const outfit = getOutfitRecommendation(clothing, todayOutfitIndex);
-  const previewGarments = outfit.items.flatMap<TryOnGarment>((item) => {
+  const outfit = getOutfitRecommendation(clothing, todayOutfitIndex, forecast);
+  const weather = forecast && outfitWeather(forecast);
+  const hasOuterwear = outfit.items.some(({ category }) => category === 'outerwear');
+  const advice = weather && [
+    weather.cold ? '全天偏冷，注意保暖' : weather.layer ? '早晚偏凉，适合叠穿' : weather.hot ? '天气偏热，适合轻薄衣物' : '气温适中，适合日常搭配',
+    weather.layer && !hasOuterwear ? '衣橱暂无可搭外套，可另外准备一件' : '',
+    weather.rain ? '降水概率较高，出门可带伞' : '',
+  ].filter(Boolean).join('。');
+  // The try-on API accepts up to three garments. Keep the recommended layers.
+  const previewItems = [
+    ...outfit.items.filter(({ category }) => category !== 'shoes'),
+    ...outfit.items.filter(({ category }) => category === 'shoes'),
+  ];
+  const previewGarments = previewItems.flatMap<TryOnGarment>((item) => {
     const image = item.tryOnImageUri ?? item.imageUri;
     return image && item.category !== 'accessory' ? [{ category: item.category, image }] : [];
-  });
+  }).slice(0, 3);
   const previewKey = outfit.items.map(({ id }) => id).join(':');
 
   const hour = today.getHours();
   const greeting = hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
 
   return (
-    <ScreenContainer>
+    <ScreenContainer keyboardShouldPersistTaps="handled">
       <View style={styles.topBar}>
         <View style={styles.greetingBlock}>
           <Text style={styles.greeting}>
@@ -68,18 +86,23 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <WeatherPicker cityName={cityName} onSelect={(city) => {
+        setOpenPreviewKey(undefined);
+        setWeatherCity(city);
+      }} {...weatherState} />
+
       <OutfitCard
         title="今日穿搭"
         description={outfit.items.length
-          ? outfit.count > 1 ? '从你的衣橱搭配' : '录入更多衣物即可尝试其他搭配。'
+          ? advice || (outfit.count > 1 ? '从你的衣橱搭配' : '录入更多衣物即可尝试其他搭配。')
           : '录入可穿的上衣、裤子或鞋子，开始搭配。'}
         items={outfit.items}
         confirmed={outfitDays.includes(localDateKey(today))}
-        onConfirm={confirmOutfit}
+        onConfirm={() => confirmOutfit(forecast)}
         canRefresh={outfit.count > 1}
         onRefresh={() => {
           setOpenPreviewKey(undefined);
-          refreshOutfit();
+          refreshOutfit(forecast);
         }}
         onAdd={() => router.push('/(tabs)/add')}
         previewCount={previewGarments.length}

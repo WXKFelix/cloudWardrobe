@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { outfitWeather, type Forecast, type WeatherCity } from './weather';
 import { deviceStorage } from './deviceStorage';
 import {
   ClothingItem,
@@ -30,6 +31,8 @@ interface AppState {
   clothing: ClothingItem[];
   outfitDays: string[];
   todayOutfitIndex: number;
+  weatherCity: WeatherCity['name'] | null;
+  setWeatherCity: (city: WeatherCity['name']) => void;
   profiles: Record<string, ProfileData>;
   setUserType: (type: UserType) => void;
   updateClothing: (id: string, patch: Partial<Pick<ClothingItem, 'name' | 'status'>>) => void;
@@ -38,8 +41,8 @@ interface AppState {
   register: (username: string, userType: UserType) => void;
   logout: () => void;
   completeOnboarding: () => void;
-  refreshOutfit: () => void;
-  confirmOutfit: () => void;
+  refreshOutfit: (forecast?: Forecast) => void;
+  confirmOutfit: (forecast?: Forecast) => void;
   addClothing: (item: Omit<ClothingItem, 'id' | 'wearCount' | 'lastWornAt' | 'status'>) => void;
   redeemQuota: () => boolean;
   pointHistory: { change: number; reason: string; date: string }[];
@@ -49,7 +52,7 @@ interface AppState {
 }
 
 type ProfileData = Pick<AppState, 'hasCompletedOnboarding' | 'avatarUri' | 'userType' | 'cloudQuota'
-  | 'membershipLevel' | 'points' | 'pointHistory' | 'orders' | 'settings' | 'clothing' | 'outfitDays'>;
+  | 'membershipLevel' | 'points' | 'pointHistory' | 'orders' | 'settings' | 'clothing' | 'outfitDays' | 'weatherCity'>;
 
 function emptyProfile(): ProfileData {
   return {
@@ -70,14 +73,15 @@ function emptyProfile(): ProfileData {
     },
     clothing: [],
     outfitDays: [],
+    weatherCity: null,
   };
 }
 
 function profileData(state: AppState): ProfileData {
   const { hasCompletedOnboarding, avatarUri, userType, cloudQuota, membershipLevel,
-    points, pointHistory, orders, settings, clothing, outfitDays } = state;
+    points, pointHistory, orders, settings, clothing, outfitDays, weatherCity } = state;
   return { hasCompletedOnboarding, avatarUri, userType, cloudQuota, membershipLevel,
-    points, pointHistory, orders, settings, clothing, outfitDays };
+    points, pointHistory, orders, settings, clothing, outfitDays, weatherCity };
 }
 
 function saveCurrentProfile(state: AppState) {
@@ -99,7 +103,8 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       const existing = Object.hasOwn(profiles, username) ? profiles[username] : undefined;
       const { [username]: _loaded, ...otherProfiles } = profiles;
       return {
-        ...(existing ?? { ...emptyProfile(), hasCompletedOnboarding: true, userType: 'worker' }),
+        ...emptyProfile(),
+        ...(existing ?? { hasCompletedOnboarding: true, userType: 'worker' }),
         profiles: otherProfiles,
         isAuthenticated: true,
         username,
@@ -113,7 +118,8 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       const existing = Object.hasOwn(profiles, username) ? profiles[username] : undefined;
       const { [username]: _loaded, ...otherProfiles } = profiles;
       return {
-        ...(existing ?? { ...emptyProfile(), userType }),
+        ...emptyProfile(),
+        ...(existing ?? { userType }),
         profiles: otherProfiles,
         isAuthenticated: true,
         username,
@@ -172,19 +178,21 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
 
   completeOnboarding: () => set({ hasCompletedOnboarding: true }),
 
-  refreshOutfit: () => {
+  setWeatherCity: (weatherCity) => set({ weatherCity, todayOutfitIndex: 0 }),
+
+  refreshOutfit: (forecast) => {
     const { clothing, todayOutfitIndex } = get();
-    const { count } = getOutfitRecommendation(clothing, todayOutfitIndex);
+    const { count } = getOutfitRecommendation(clothing, todayOutfitIndex, forecast);
     if (count < 2) return;
     set({
       todayOutfitIndex: (todayOutfitIndex + 1) % count,
     });
   },
 
-  confirmOutfit: () => {
+  confirmOutfit: (forecast) => {
     const today = localDateKey(new Date());
     const { clothing, todayOutfitIndex, outfitDays } = get();
-    const { items } = getOutfitRecommendation(clothing, todayOutfitIndex);
+    const { items } = getOutfitRecommendation(clothing, todayOutfitIndex, forecast);
     if (!items.length || outfitDays.includes(today)) return;
     const wornIds = new Set(items.map((item) => item.id));
     set((state) => ({
@@ -226,12 +234,26 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
   }),
 }));
 
-export function getOutfitRecommendation(clothing: ClothingItem[], index: number) {
+export function getOutfitRecommendation(clothing: ClothingItem[], index: number, forecast?: Forecast) {
   const available = clothing.filter((item) => item.status === 'normal');
+  const weather = forecast ? outfitWeather(forecast) : undefined;
+  const tops = available.filter((item) => item.category === 'top');
+  const outerwear = available.filter((item) => item.category === 'outerwear');
+  const seasonal = (items: ClothingItem[]) => {
+    if (!weather || (!weather.hot && !weather.cold)) return items;
+    const matches = items.filter(({ season, name }) => weather.hot
+      ? !/冬|羽绒|棉服|保暖|加绒/.test(`${season} ${name}`)
+      : !/夏|短裤|短裙|短袖|凉鞋|拖鞋/.test(`${season} ${name}`));
+    return matches.length ? matches : items;
+  };
+  const shoes = seasonal(available.filter((item) => item.category === 'shoes'));
+  const rainShoes = weather?.rain ? shoes.filter(({ name }) => /雨靴|雨鞋|防水/.test(name)) : [];
   const slots = [
-    available.filter((item) => item.category === 'top' || item.category === 'outerwear'),
-    available.filter((item) => item.category === 'bottom'),
-    available.filter((item) => item.category === 'shoes'),
+    weather && tops.length ? seasonal(tops) : seasonal(available.filter((item) =>
+      item.category === 'top' || item.category === 'outerwear')),
+    seasonal(available.filter((item) => item.category === 'bottom')),
+    rainShoes.length ? rainShoes : shoes,
+    weather?.layer && tops.length ? seasonal(outerwear) : [],
   ].filter((slot) => slot.length > 0);
   const count = slots.length ? slots.reduce((total, slot) => total * slot.length, 1) : 0;
   let combination = index;

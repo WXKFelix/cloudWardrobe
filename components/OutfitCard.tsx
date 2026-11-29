@@ -62,7 +62,7 @@ export function OutfitCard({
             <Button title="换一套 ↻" onPress={onRefresh} disabled={!canRefresh} variant="outline" style={styles.refreshBtn} />
           </View>
           {onPreview ? (
-            <Button title={previewCount === items.length ? `搭配试穿 · ${previewCount} 件` : `试穿有照片的 ${previewCount} 件`} onPress={onPreview} variant="outline" />
+            <Button title={previewCount === items.length ? `搭配试穿 · ${previewCount} 件` : `试穿部分衣物 · ${previewCount} 件`} onPress={onPreview} variant="outline" />
           ) : (
             <Text style={styles.itemName}>拍摄衣物照片后即可试穿。</Text>
           )}
