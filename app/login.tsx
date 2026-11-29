@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,9 +8,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useAppStore } from '@/store/useAppStore';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 
 export default function LoginScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const login = useAppStore((s) => s.login);
   const [username, setUsername] = useState('demo');
@@ -58,11 +60,11 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   back: { marginBottom: spacing.lg },
   title: { ...typography.title, color: colors.text, marginBottom: spacing.xs },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.xl },
   error: { ...typography.caption, color: colors.error, marginTop: spacing.sm },
   linkWrap: { marginTop: spacing.lg, alignItems: 'center' },
   link: { ...typography.body, color: colors.primary },
-});
+}));

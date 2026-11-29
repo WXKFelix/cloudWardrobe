@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { StyleSheet, Text, View } from 'react-native';
 import { ClothingItem } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 
@@ -30,6 +31,7 @@ export function OutfitCard({
   onConfirm,
   onRefresh,
 }: OutfitCardProps) {
+  const { styles } = useStyles();
   return (
     <Card glow style={styles.card}>
       <Text style={styles.title}>{title}</Text>
@@ -72,7 +74,7 @@ export function OutfitCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: { gap: spacing.md, paddingVertical: spacing.lg },
   title: { ...typography.subtitle, color: colors.text, fontSize: 20 },
   emojiRow: { flexDirection: 'row', gap: spacing.sm },
@@ -94,4 +96,4 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm },
   confirmBtn: { flex: 1.2 },
   refreshBtn: { flex: 1 },
-});
+}));

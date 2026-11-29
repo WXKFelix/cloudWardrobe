@@ -1,11 +1,13 @@
+import { useThemeColors } from '@/constants/useTheme';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useAppStore } from '@/store/useAppStore';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colors } from '@/constants/theme';
 
 export default function RootLayout() {
+  const colors = useThemeColors();
+  const darkMode = useAppStore((state) => state.settings.darkMode);
   const [ready, setReady] = useState(useAppStore.persist.hasHydrated());
   useEffect(() => {
     if (ready) return;
@@ -21,7 +23,7 @@ export default function RootLayout() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,

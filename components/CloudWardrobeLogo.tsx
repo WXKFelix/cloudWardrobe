@@ -1,3 +1,4 @@
+import { useThemeColors } from '@/constants/useTheme';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, {
   Defs,
@@ -6,7 +7,6 @@ import Svg, {
   Path,
   Stop,
 } from 'react-native-svg';
-import { colors } from '@/constants/theme';
 
 interface CloudWardrobeLogoProps {
   size?: number;
@@ -17,6 +17,7 @@ interface CloudWardrobeLogoProps {
  * 云衣柜品牌标识 — 还原原版构图：云轮廓 + 顶部衣架钩 + 内嵌 T 恤
  */
 export function CloudWardrobeLogo({ size = 64, style }: CloudWardrobeLogoProps) {
+  const colors = useThemeColors();
   return (
     <View style={[styles.wrap, { width: size, height: size }, style]}>
       <Svg

@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EcoBackground } from '@/components/EcoBackground';
-import { colors, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -16,6 +17,7 @@ export function ScreenContainer({
   style,
   padded = true,
 }: ScreenContainerProps) {
+  const { styles } = useStyles();
   const insets = useSafeAreaInsets();
   const bottomPad = spacing.xxl + insets.bottom;
 
@@ -50,8 +52,8 @@ export function ScreenContainer({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1 },
   padded: { paddingHorizontal: spacing.md },
-});
+}));

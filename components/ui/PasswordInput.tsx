@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, typography } from '@/constants/theme';
+import { radius, typography } from '@/constants/theme';
 
 interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntry'> {
   label?: string;
@@ -9,6 +10,7 @@ interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntry'> {
 }
 
 export function PasswordInput({ label, error, style, ...props }: PasswordInputProps) {
+  const { colors, styles } = useStyles();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -41,7 +43,7 @@ export function PasswordInput({ label, error, style, ...props }: PasswordInputPr
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrapper: { gap: 6 },
   label: { ...typography.label, color: colors.text },
   inputWrap: {
@@ -67,4 +69,4 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: colors.error },
   error: { ...typography.caption, color: colors.error },
-});
+}));

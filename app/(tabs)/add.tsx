@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,7 +10,7 @@ import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { ClothingCategory, categoryLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 const categories: ClothingCategory[] = ['top', 'bottom', 'shoes', 'outerwear', 'accessory'];
@@ -41,6 +42,7 @@ function photoDiagnostic(stage: string, error: unknown) {
 }
 
 export default function AddScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const addClothing = useAppStore((s) => s.addClothing);
   const cloudUsed = useAppStore((s) => s.clothing.length);
@@ -320,7 +322,7 @@ export default function AddScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   title: { ...typography.title, color: colors.text, marginTop: spacing.sm },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.lg },
   modeSwitch: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
@@ -365,7 +367,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...typography.caption, color: colors.textSecondary },
-  chipTextActive: { color: '#FFF', fontWeight: '600' },
+  chipTextActive: { color: colors.onPrimary, fontWeight: '600' },
   colorChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -379,4 +381,4 @@ const styles = StyleSheet.create({
   },
   colorChipActive: { borderColor: colors.primary, borderWidth: 2 },
   colorDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-});
+}));

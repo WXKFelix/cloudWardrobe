@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,12 +8,13 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { membershipBenefits } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 const levelLabels = { free: '免费版', standard: '标准版', premium: '尊享版' };
 
 export default function MembershipScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const { membershipLevel, points, pointHistory, redeemQuota } = useAppStore();
   const [showRedeem, setShowRedeem] = useState(false);
@@ -69,7 +71,7 @@ export default function MembershipScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   levelCard: { alignItems: 'center', marginBottom: spacing.lg },
   levelBadge: {
     ...typography.caption,
@@ -97,4 +99,4 @@ const styles = StyleSheet.create({
   redeemCard: { marginBottom: spacing.sm, gap: spacing.sm },
   redeemTitle: { ...typography.label, color: colors.text },
   redeemCost: { ...typography.caption, color: colors.primary },
-});
+}));

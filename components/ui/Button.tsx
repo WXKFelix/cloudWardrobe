@@ -1,5 +1,6 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { Pressable, StyleSheet, Text, ViewStyle, TextStyle } from 'react-native';
-import { colors, radius, shadows, typography } from '@/constants/theme';
+import { radius, shadows, typography } from '@/constants/theme';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'eco';
 
@@ -20,6 +21,7 @@ export function Button({
   style,
   textStyle,
 }: ButtonProps) {
+  const { styles } = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -37,7 +39,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   base: {
     paddingVertical: 14,
     paddingHorizontal: 24,
@@ -66,9 +68,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.5 },
   text: { ...typography.label },
-  primaryText: { color: '#FFF' },
+  primaryText: { color: colors.onPrimary },
   secondaryText: { color: colors.primaryDark, fontWeight: '700' },
-  ecoText: { color: '#FFF' },
+  ecoText: { color: colors.primaryDark },
   ghostText: { color: colors.primary },
   outlineText: { color: colors.primary },
-});
+}));

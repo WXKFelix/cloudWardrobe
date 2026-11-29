@@ -1,10 +1,11 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 
 const apiUrl = process.env.EXPO_PUBLIC_TRY_ON_API_URL || 'http://localhost:8787';
 const supportedImage = /^data:image\/(jpeg|png|webp);base64,/i;
@@ -15,6 +16,7 @@ export interface TryOnGarment {
 }
 
 export function ClothingTryOn({ garments, outfit = false }: { garments: TryOnGarment[]; outfit?: boolean }) {
+  const { styles } = useStyles();
   const [personImage, setPersonImage] = useState<string>();
   const [resultImage, setResultImage] = useState<string>();
   const [error, setError] = useState('');
@@ -112,10 +114,10 @@ export function ClothingTryOn({ garments, outfit = false }: { garments: TryOnGar
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: { gap: spacing.sm, marginBottom: spacing.lg },
   title: { ...typography.subtitle, color: colors.text },
   hint: { ...typography.body, color: colors.textSecondary },
   image: { width: '100%', height: 180 },
   result: { width: '100%', height: 360 },
-});
+}));

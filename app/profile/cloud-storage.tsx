@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
@@ -5,10 +6,11 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { cloudPlans } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { getWardrobeOverview, useAppStore } from '@/store/useAppStore';
 
 export default function CloudStorageScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const { cloudQuota, membershipLevel, clothing } = useAppStore();
   const cloudUsed = clothing.length;
@@ -53,7 +55,7 @@ export default function CloudStorageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   usageCard: { marginBottom: spacing.lg },
   usageTitle: { ...typography.label, color: colors.textSecondary },
   usageCount: { ...typography.hero, color: colors.primary, marginVertical: spacing.sm },
@@ -82,4 +84,4 @@ const styles = StyleSheet.create({
   planCard: { marginBottom: spacing.sm, gap: spacing.sm },
   planName: { ...typography.subtitle, color: colors.text },
   planDesc: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
-});
+}));

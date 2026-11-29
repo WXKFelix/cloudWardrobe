@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -8,9 +9,10 @@ import { Input } from '@/components/ui/Input';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useAppStore } from '@/store/useAppStore';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 
 export default function RegisterScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const register = useAppStore((s) => s.register);
   const [username, setUsername] = useState('');
@@ -96,8 +98,8 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   back: { marginBottom: spacing.lg },
   title: { ...typography.title, color: colors.text, marginBottom: spacing.xs },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.xl },
-});
+}));

@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,11 +9,12 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { feedbackCategories } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 const apiUrl = process.env.EXPO_PUBLIC_TRY_ON_API_URL || 'http://localhost:8787';
 
 export default function FeedbackScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const [category, setCategory] = useState(feedbackCategories[0]);
   const [content, setContent] = useState('');
@@ -130,7 +132,7 @@ export default function FeedbackScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   label: { ...typography.label, color: colors.text, marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
   chip: {
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...typography.caption, color: colors.textSecondary },
-  chipTextActive: { color: '#FFF' },
+  chipTextActive: { color: colors.onPrimary },
   textarea: { minHeight: 120, textAlignVertical: 'top' },
   error: { ...typography.caption, color: colors.error, marginTop: spacing.xs },
   attachBtn: {
@@ -160,4 +162,4 @@ const styles = StyleSheet.create({
   },
   attachIcon: { fontSize: 20 },
   attachText: { ...typography.body, color: colors.textSecondary },
-});
+}));

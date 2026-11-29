@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BrandMark } from '@/components/BrandMark';
@@ -5,11 +6,12 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { SectionHeader } from '@/components/SectionHeader';
 import { Button } from '@/components/ui/Button';
 import { brand } from '@/constants/brand';
-import { colors, radius, shadows, spacing, typography } from '@/constants/theme';
+import { radius, shadows, spacing, typography } from '@/constants/theme';
 
 const LOGO_VARIANT: 'image' | 'lockup' | 'icon' = 'image';
 
 export default function WelcomeScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const { height } = useWindowDimensions();
   const logoSize = height < 700 ? 80 : 92;
@@ -73,7 +75,7 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   container: {
     paddingTop: spacing.sm,
     gap: spacing.lg,
@@ -205,4 +207,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: -4,
   },
-});
+}));

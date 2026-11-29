@@ -1,5 +1,6 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 
 interface SectionHeaderProps {
   eyebrow?: string;
@@ -9,6 +10,7 @@ interface SectionHeaderProps {
 }
 
 export function SectionHeader({ eyebrow, title, subtitle, style }: SectionHeaderProps) {
+  const { styles } = useStyles();
   return (
     <View style={[styles.wrap, style]}>
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
@@ -18,7 +20,7 @@ export function SectionHeader({ eyebrow, title, subtitle, style }: SectionHeader
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: { gap: 4, marginBottom: spacing.sm },
   eyebrow: {
     ...typography.caption,
@@ -30,4 +32,4 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.subtitle, color: colors.text, fontSize: 17 },
   subtitle: { ...typography.caption, color: colors.textSecondary, lineHeight: 20 },
-});
+}));

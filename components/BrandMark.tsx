@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { Image, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { CloudWardrobeLogo } from '@/components/CloudWardrobeLogo';
 import { brand } from '@/constants/brand';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 export type BrandMarkVariant = 'image' | 'lockup' | 'icon';
 
@@ -23,6 +24,7 @@ export function BrandMark({
   showFrame = false,
   style,
 }: BrandMarkProps) {
+  const { styles } = useStyles();
   if (variant === 'lockup') {
     return (
       <View style={[styles.lockup, style]}>
@@ -63,7 +65,7 @@ export function BrandMark({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   plain: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -127,4 +129,4 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textTransform: 'uppercase',
   },
-});
+}));

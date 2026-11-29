@@ -1,10 +1,12 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, shadows } from '@/constants/theme';
+import { shadows } from '@/constants/theme';
 
 export default function TabLayout() {
+  const { colors, styles } = useStyles();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'web' ? 8 : 0);
   const tabBarHeight = 56 + bottomInset;
@@ -46,7 +48,7 @@ export default function TabLayout() {
           title: '录入',
           tabBarIcon: () => (
             <View style={styles.addButton}>
-              <Ionicons name="add" size={28} color="#FFF" />
+              <Ionicons name="add" size={28} color={colors.onPrimary} />
             </View>
           ),
           tabBarLabel: () => null,
@@ -70,7 +72,7 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   tabBar: {
     backgroundColor: colors.surfaceGlass,
     borderTopColor: colors.techBorder,
@@ -103,4 +105,4 @@ const styles = StyleSheet.create({
     borderColor: colors.tech,
     ...shadows.glow,
   },
-});
+}));

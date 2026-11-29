@@ -1,5 +1,6 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { colors, radius, typography } from '@/constants/theme';
+import { radius, typography } from '@/constants/theme';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -7,6 +8,7 @@ interface InputProps extends TextInputProps {
 }
 
 export function Input({ label, error, style, ...props }: InputProps) {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -20,7 +22,7 @@ export function Input({ label, error, style, ...props }: InputProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrapper: { gap: 6 },
   label: { ...typography.label, color: colors.text },
   input: {
@@ -35,4 +37,4 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: colors.error },
   error: { ...typography.caption, color: colors.error },
-});
+}));

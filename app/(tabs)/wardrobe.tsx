@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,7 +7,7 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ClothingCategory, categoryLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 const filters: Array<{ key: ClothingCategory | 'all'; label: string }> = [
@@ -19,6 +20,7 @@ const filters: Array<{ key: ClothingCategory | 'all'; label: string }> = [
 ];
 
 export default function WardrobeScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const clothing = useAppStore((s) => s.clothing);
   const [search, setSearch] = useState('');
@@ -84,7 +86,7 @@ export default function WardrobeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   title: { ...typography.title, color: colors.text, marginTop: spacing.sm },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.lg },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
@@ -98,9 +100,9 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...typography.caption, color: colors.textSecondary },
-  chipTextActive: { color: '#FFF', fontWeight: '600' },
+  chipTextActive: { color: colors.onPrimary, fontWeight: '600' },
   list: { gap: spacing.sm },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.sm },
   emptyEmoji: { fontSize: 48 },
   emptyTitle: { ...typography.subtitle, color: colors.text },
-});
+}));

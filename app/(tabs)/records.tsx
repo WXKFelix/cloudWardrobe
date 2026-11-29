@@ -1,10 +1,12 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, View } from 'react-native';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Card } from '@/components/ui/Card';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 import { daysSinceWorn, localDateKey, useAppStore } from '@/store/useAppStore';
 
 export default function RecordsScreen() {
+  const { styles } = useStyles();
   const outfitDays = useAppStore((s) => s.outfitDays);
   const clothing = useAppStore((s) => s.clothing);
 
@@ -92,7 +94,7 @@ export default function RecordsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   title: { ...typography.title, color: colors.text, marginTop: spacing.sm },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.lg },
   calendar: { marginBottom: spacing.md },
@@ -135,4 +137,4 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   idleText: { ...typography.body, color: colors.text },
-});
+}));

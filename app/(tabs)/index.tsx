@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,7 +9,7 @@ import { ClothingTryOn, type TryOnGarment } from '@/components/ClothingTryOn';
 import { OutfitCard } from '@/components/OutfitCard';
 import { Card } from '@/components/ui/Card';
 import { mockFashionTips } from '@/constants/mockData';
-import { colors, radius, shadows, spacing, typography } from '@/constants/theme';
+import { radius, shadows, spacing, typography } from '@/constants/theme';
 import {
   daysSinceWorn,
   getWardrobeOverview,
@@ -27,6 +28,7 @@ const categoryEmojis: Record<string, string> = {
 };
 
 export default function HomeScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const [openPreviewKey, setOpenPreviewKey] = useState<string>();
   const clothing = useAppStore((s) => s.clothing);
@@ -141,7 +143,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -234,4 +236,4 @@ const styles = StyleSheet.create({
   },
   tipTitle: { ...typography.label, color: colors.text },
   tipDesc: { ...typography.caption, color: colors.textSecondary, marginTop: 4, lineHeight: 18 },
-});
+}));

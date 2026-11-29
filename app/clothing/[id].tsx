@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { ZoomableImage } from '@/components/ZoomableImage';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,10 +11,11 @@ import { Input } from '@/components/ui/Input';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Card } from '@/components/ui/Card';
 import { categoryLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { daysSinceWorn, useAppStore } from '@/store/useAppStore';
 
 export default function ClothingDetailScreen() {
+  const { styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const item = useAppStore((s) => s.clothing.find((c) => c.id === id));
@@ -122,7 +124,7 @@ export default function ClothingDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   hero: {
     height: 200,
     borderRadius: radius.xl,
@@ -139,4 +141,4 @@ const styles = StyleSheet.create({
   rowLabel: { ...typography.body, color: colors.textSecondary },
   rowValue: { ...typography.label, color: colors.text },
   actions: { gap: spacing.sm },
-});
+}));

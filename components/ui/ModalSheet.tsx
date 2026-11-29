@@ -1,5 +1,6 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { Button } from './Button';
 
 interface ModalSheetProps {
@@ -21,6 +22,7 @@ export function ModalSheet({
   onClose,
   children,
 }: ModalSheetProps) {
+  const { styles } = useStyles();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
@@ -47,7 +49,7 @@ export function ModalSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -67,4 +69,4 @@ const styles = StyleSheet.create({
   message: { ...typography.body, textAlign: 'center', color: colors.textSecondary },
   actions: { gap: spacing.sm, marginTop: spacing.sm },
   btn: { width: '100%' },
-});
+}));

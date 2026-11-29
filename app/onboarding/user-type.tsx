@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,7 +6,7 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { Button } from '@/components/ui/Button';
 import { UserType } from '@/constants/mockData';
 import { useAppStore } from '@/store/useAppStore';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 const options: { type: UserType; emoji: string; title: string; desc: string }[] = [
   { type: 'student', emoji: '🎓', title: '学生党', desc: '宿舍空间有限，追求性价比穿搭' },
@@ -14,6 +15,7 @@ const options: { type: UserType; emoji: string; title: string; desc: string }[] 
 ];
 
 export default function UserTypeScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const setUserType = useAppStore((s) => s.setUserType);
   const [selected, setSelected] = useState<UserType>('worker');
@@ -56,7 +58,7 @@ export default function UserTypeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   step: { ...typography.caption, color: colors.primary, marginBottom: spacing.sm },
   title: { ...typography.title, color: colors.text },
   subtitle: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.xl },
@@ -88,4 +90,4 @@ const styles = StyleSheet.create({
   },
   radioActive: { borderColor: colors.primary },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
-});
+}));

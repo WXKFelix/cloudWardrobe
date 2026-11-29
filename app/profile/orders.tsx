@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,7 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Order, OrderType, orderStatusLabels, orderTypeLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 const filters: Array<{ key: OrderType | 'all'; label: string }> = [
@@ -17,15 +18,17 @@ const filters: Array<{ key: OrderType | 'all'; label: string }> = [
   { key: 'care', label: '保养' },
 ];
 
-const statusColors: Record<string, string> = {
-  pending: colors.warning,
-  processing: colors.primary,
-  shipping: colors.primaryLight,
-  completed: colors.success,
-  cancelled: colors.textMuted,
-};
+
 
 export default function OrdersScreen() {
+  const { colors, styles } = useStyles();
+  const statusColors: Record<string, string> = {
+    pending: colors.warning,
+    processing: colors.primary,
+    shipping: colors.primaryLight,
+    completed: colors.success,
+    cancelled: colors.textMuted,
+  };
   const router = useRouter();
   const { orders, cancelOrder } = useAppStore();
   const [filter, setFilter] = useState<OrderType | 'all'>('all');
@@ -135,6 +138,7 @@ export default function OrdersScreen() {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const { styles } = useStyles();
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -143,7 +147,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   filters: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, flexWrap: 'wrap' },
   chip: {
     paddingHorizontal: 14,
@@ -155,7 +159,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { ...typography.caption, color: colors.textSecondary },
-  chipTextActive: { color: '#FFF', fontWeight: '600' },
+  chipTextActive: { color: colors.onPrimary, fontWeight: '600' },
   orderCard: { marginBottom: spacing.sm },
   orderHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   orderType: { ...typography.caption, color: colors.primary },
@@ -170,4 +174,4 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', justifyContent: 'space-between' },
   detailLabel: { ...typography.body, color: colors.textSecondary },
   detailValue: { ...typography.label, color: colors.text, flex: 1, textAlign: 'right' },
-});
+}));

@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import {
   Alert,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 export interface AvatarPickerRef {
   open: () => void;
@@ -31,6 +32,7 @@ export const AvatarPicker = forwardRef<AvatarPickerRef, AvatarPickerProps>(funct
   { uri, fallbackText, onChange, size = 64, style, showBadge = true },
   ref
 ) {
+  const { colors, styles } = useStyles();
   const [showActions, setShowActions] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -148,7 +150,7 @@ export const AvatarPicker = forwardRef<AvatarPickerRef, AvatarPickerProps>(funct
         )}
         {showBadge ? (
           <View style={styles.badge}>
-            <Ionicons name="camera" size={14} color="#FFF" />
+            <Ionicons name="camera" size={14} color={colors.primaryDark} />
           </View>
         ) : null}
         {uploading ? (
@@ -201,7 +203,7 @@ export const AvatarPicker = forwardRef<AvatarPickerRef, AvatarPickerProps>(funct
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: { position: 'relative' },
   pressed: { opacity: 0.85 },
   image: { backgroundColor: colors.surfaceMuted },
@@ -210,7 +212,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fallbackText: { color: '#FFF', fontWeight: '700' },
+  fallbackText: { color: colors.onPrimary, fontWeight: '700' },
   badge: {
     position: 'absolute',
     right: -2,
@@ -276,4 +278,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelText: { ...typography.label, color: colors.textSecondary },
-});
+}));

@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { colors, radius, shadows } from '@/constants/theme';
+import { radius, shadows } from '@/constants/theme';
 
 interface BackButtonProps {
   onPress?: () => void;
@@ -11,6 +12,7 @@ interface BackButtonProps {
 const BACK_BTN_HEIGHT = 40;
 
 export function BackButton({ onPress, style }: BackButtonProps) {
+  const { colors, styles } = useStyles();
   const router = useRouter();
 
   return (
@@ -31,7 +33,7 @@ export function BackButton({ onPress, style }: BackButtonProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   backBtn: {
     alignSelf: 'flex-start',
     height: BACK_BTN_HEIGHT,
@@ -69,4 +71,4 @@ const styles = StyleSheet.create({
     color: colors.primary,
     ...(Platform.OS === 'android' ? { includeFontPadding: false, textAlignVertical: 'center' } : {}),
   },
-});
+}));

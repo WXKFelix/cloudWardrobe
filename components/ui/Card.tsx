@@ -1,11 +1,13 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, View, ViewProps } from 'react-native';
-import { colors, radius, shadows, spacing } from '@/constants/theme';
+import { radius, shadows, spacing } from '@/constants/theme';
 
 interface CardProps extends ViewProps {
   glow?: boolean;
 }
 
 export function Card({ style, children, glow, ...props }: CardProps) {
+  const { styles } = useStyles();
   return (
     <View style={[styles.card, glow && styles.cardGlow, style]} {...props}>
       {children}
@@ -13,7 +15,7 @@ export function Card({ style, children, glow, ...props }: CardProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surfaceGlass,
     borderRadius: radius.lg,
@@ -26,4 +28,4 @@ const styles = StyleSheet.create({
     borderColor: colors.techBorder,
     ...shadows.glow,
   },
-});
+}));

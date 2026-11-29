@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,10 +6,11 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Card } from '@/components/ui/Card';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function SettingsScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const [info, setInfo] = useState<'terms' | 'privacy'>();
   const { settings, updateSettings } = useAppStore();
@@ -55,7 +57,7 @@ export default function SettingsScreen() {
       <Card style={styles.card}>
         <SettingRow
           label="深色模式"
-          desc="切换深色主题（原型模拟）"
+          desc="使用深色外观"
           value={settings.darkMode}
           onChange={(v) => updateSettings({ darkMode: v })}
           last
@@ -94,6 +96,7 @@ function SettingRow({
   onChange: (v: boolean) => void;
   last?: boolean;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <View style={[styles.row, !last && styles.rowBorder]}>
       <View style={styles.rowText}>
@@ -101,6 +104,7 @@ function SettingRow({
         <Text style={styles.rowDesc}>{desc}</Text>
       </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
         trackColor={{ false: colors.border, true: colors.primaryLight }}
@@ -121,6 +125,7 @@ function InfoRow({
   onPress?: () => void;
   last?: boolean;
 }) {
+  const { styles } = useStyles();
   const content = (
     <View style={[styles.row, !last && styles.rowBorder]}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -134,7 +139,7 @@ function InfoRow({
   return content;
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   sectionTitle: {
     ...typography.label,
     color: colors.textSecondary,
@@ -153,4 +158,4 @@ const styles = StyleSheet.create({
   rowLabel: { ...typography.label, color: colors.text },
   rowDesc: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
   infoValue: { ...typography.body, color: colors.textMuted },
-});
+}));

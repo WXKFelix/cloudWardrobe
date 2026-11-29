@@ -5,6 +5,7 @@
 export const colors = {
   // 环保主色 — 森林青绿
   primary: '#1A6B58',
+  onPrimary: '#FFFFFF',
   primaryLight: '#28A085',
   primaryDark: '#0D3D32',
 
@@ -88,4 +89,38 @@ export const shadows = {
     shadowRadius: 10,
     elevation: 4,
   },
+};
+
+export const darkColors: typeof colors = {
+  ...colors,
+  primary: '#67CDB1',
+  onPrimary: '#0C241D',
+  primaryLight: '#8CE2CA',
+  primaryDark: '#11382D',
+  tech: '#50E6C9',
+  techSoft: '#75DED0',
+  techGlow: 'rgba(80, 230, 201, 0.12)',
+  techBorder: 'rgba(80, 230, 201, 0.34)',
+  eco: '#71CA9E',
+  ecoLight: '#22463A',
+  ecoMuted: '#20392F',
+  earth: '#D4B38B',
+  earthLight: '#3B3228',
+  accent: '#50E6C9',
+  accentLight: '#254B40',
+  background: '#111D19',
+  backgroundDeep: '#142721',
+  surface: '#1B2D26',
+  surfaceMuted: '#22382F',
+  surfaceGlass: 'rgba(27, 45, 38, 0.98)',
+  text: '#EDF8F3',
+  textSecondary: '#BED9CD',
+  textMuted: '#9BB9AD',
+  border: '#46675B',
+  borderLight: '#365449',
+  success: '#78DBA9',
+  warning: '#F2C474',
+  warningBg: '#423521',
+  error: '#FF9797',
+  overlay: 'rgba(0, 0, 0, 0.68)',
 };

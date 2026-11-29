@@ -1,8 +1,9 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '@/constants/theme';
 
 /** 环保 × 高科技氛围背景装饰 */
 export function EcoBackground() {
+  const { styles } = useStyles();
   return (
     <View style={styles.container} pointerEvents="none">
       <View style={styles.glowTopRight} />
@@ -14,7 +15,7 @@ export function EcoBackground() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   container: {
     ...StyleSheet.absoluteFillObject,
     overflow: 'hidden',
@@ -64,4 +65,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tech,
     opacity: 0.25,
   },
-});
+}));

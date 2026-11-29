@@ -1,6 +1,7 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { StyleSheet, Text, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
-import { colors, spacing, typography } from '@/constants/theme';
+import { spacing, typography } from '@/constants/theme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -9,6 +10,7 @@ interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ title, onBack, showBack = true }: ScreenHeaderProps) {
+  const { styles } = useStyles();
   return (
     <View style={styles.header}>
       {showBack ? <BackButton onPress={onBack} style={styles.backBtnSpacing} /> : null}
@@ -17,8 +19,8 @@ export function ScreenHeader({ title, onBack, showBack = true }: ScreenHeaderPro
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   header: { marginBottom: spacing.lg, marginTop: spacing.sm },
   backBtnSpacing: { marginBottom: spacing.md },
   title: { ...typography.title, color: colors.text },
-});
+}));

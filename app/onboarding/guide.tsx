@@ -1,10 +1,11 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Button } from '@/components/ui/Button';
 import { useAppStore } from '@/store/useAppStore';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 const steps = [
   { emoji: '📸', title: '录入衣物', desc: '拍照或手动添加，建立你的云端衣橱' },
@@ -13,6 +14,7 @@ const steps = [
 ];
 
 export default function GuideScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
   const [step, setStep] = useState(0);
@@ -63,7 +65,7 @@ export default function GuideScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', gap: spacing.xl },
   step: { ...typography.caption, color: colors.primary },
   card: {
@@ -82,4 +84,4 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
   dotActive: { width: 24, backgroundColor: colors.primary },
   actions: { gap: spacing.sm },
-});
+}));

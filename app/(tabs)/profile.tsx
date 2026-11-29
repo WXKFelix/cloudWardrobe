@@ -1,3 +1,4 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,7 +7,7 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { userTypeLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 import { useAppStore } from '@/store/useAppStore';
 
 const menuItems = [
@@ -18,6 +19,7 @@ const menuItems = [
 ];
 
 export default function ProfileScreen() {
+  const { styles } = useStyles();
   const router = useRouter();
   const avatarRef = useRef<AvatarPickerRef>(null);
   const { username, avatarUri, userType, cloudQuota, logout, setAvatar } = useAppStore();
@@ -90,7 +92,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,4 +133,4 @@ const styles = StyleSheet.create({
   menuLabel: { ...typography.label, color: colors.text },
   menuDesc: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
   menuArrow: { fontSize: 22, color: colors.textMuted },
-});
+}));

@@ -1,7 +1,8 @@
+import { createThemedStyles } from '@/constants/useTheme';
 import { daysSinceWorn } from '@/store/useAppStore';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ClothingItem, categoryLabels } from '@/constants/mockData';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { radius, spacing, typography } from '@/constants/theme';
 
 interface ClothingListItemProps {
   item: ClothingItem;
@@ -15,6 +16,7 @@ const statusLabels = {
 };
 
 export function ClothingListItem({ item, onPress }: ClothingListItemProps) {
+  const { styles } = useStyles();
   const daysSinceLastWear = daysSinceWorn(item.lastWornAt);
   const status = statusLabels[item.status];
 
@@ -53,7 +55,7 @@ export function ClothingListItem({ item, onPress }: ClothingListItemProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -88,4 +90,4 @@ const styles = StyleSheet.create({
   meta: { ...typography.caption, color: colors.textSecondary },
   lastWorn: { ...typography.caption, color: colors.textMuted },
   colorDot: { width: 12, height: 12, borderRadius: 6 },
-});
+}));
