@@ -55,7 +55,10 @@ async function readImages(request: IncomingMessage) {
       throw new RequestError(400, '搭配中的衣物类型无效或重复。');
     }
     categories.add(category);
-    return { category: category as keyof typeof garmentLabels, image: validateImage(item.image) };
+    const name = typeof item.name === 'string'
+      ? item.name.slice(0, 80).replace(/[^\p{L}\p{M}\p{N} ·_-]/gu, ' ').replace(/ +/g, ' ').trim()
+      : '';
+    return { category: category as keyof typeof garmentLabels, image: validateImage(item.image), name };
   });
   return { person: validateImage(personImage), items };
 }
@@ -108,7 +111,9 @@ async function generateTryOn(images: Awaited<ReturnType<typeof readImages>>, sig
 
   enterStage(trace, 'prepare-references');
   const references = await Promise.all(groups.map(async (group, index) => {
-    const labels = group.map(({ category }) => garmentLabels[category]);
+    const labels = group.map(({ category, name }) =>
+      name && name !== garmentLabels[category] ? `${garmentLabels[category]}（衣橱名称：${name}）` : garmentLabels[category],
+    );
     return group.length === 1
       ? { image: group[0].image, description: `第 ${index + 1} 张图是参考${labels[0]}` }
       : {
@@ -120,7 +125,7 @@ async function generateTryOn(images: Awaited<ReturnType<typeof readImages>>, sig
   const layering = tops.length === 2
     ? '必须让人物穿上参考外套，外套的衣身和袖子清楚可见。参考上衣作为内搭，在领口或自然敞开的门襟处露出。'
     : '';
-  const prompt = `${references.map(({ description }) => description).join('；')}。以最后一张人物照片为底图，把对应部位换成所有参考衣物，每件都要穿在同一人身上。${layering}保留人物的脸、体型、姿势、背景、画面比例和未指定的衣物。还原参考衣物的颜色、轮廓和细节。输出一张完整自然的试穿照片，不要输出拼图或分屏。`;
+  const prompt = `${references.map(({ description }) => description).join('；')}。以最后一张人物照片为底图，把对应部位换成所有参考衣物，每件都要穿在同一人身上。${layering}保留人物的脸、体型、姿势、背景、画面比例和未指定的衣物。衣橱名称只用于辅助辨认款式，以对应衣物参考图为准。保留参考衣物的版型、长度、覆盖范围、颜色、图案和细节。裤脚按参考款式落在人体相应位置，保留应露出的腿部或脚踝，勿沿用人物底图的裤长。袖口、衣摆和鞋口也按参考款式落在人体相应位置，保留应露出的手臂或腿部。输出一张完整自然的试穿照片，不要输出拼图或分屏。`;
   enterStage(trace, `edit-${items.map(({ category }) => category).join('-')}`);
   const result = await callVision({
     model,

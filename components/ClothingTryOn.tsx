@@ -13,6 +13,7 @@ const supportedImage = /^data:image\/(jpeg|png|webp);base64,/i;
 export interface TryOnGarment {
   category: 'top' | 'outerwear' | 'bottom' | 'shoes';
   image: string;
+  name?: string;
 }
 
 export function ClothingTryOn({ garments, outfit = false }: { garments: TryOnGarment[]; outfit?: boolean }) {

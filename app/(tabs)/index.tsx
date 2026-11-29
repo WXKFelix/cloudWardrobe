@@ -61,7 +61,7 @@ export default function HomeScreen() {
   ].filter(Boolean).join('。');
   const previewGarments = outfit.items.flatMap<TryOnGarment>((item) => {
     const image = item.tryOnImageUri ?? item.imageUri;
-    return image && item.category !== 'accessory' ? [{ category: item.category, image }] : [];
+    return image && item.category !== 'accessory' ? [{ category: item.category, image, name: item.name }] : [];
   });
   const canPreview = previewGarments.length > 0 && previewGarments.length === outfit.items.length;
   const previewKey = outfit.items.map(({ id }) => id).join(':');
